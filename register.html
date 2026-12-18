@@ -17,7 +17,7 @@
       --mint-2: #37d9ad;
       --shadow: 0 24px 70px rgba(0, 0, 0, .28);
     }
-    * { box-sizing: border-box; }
+- { box-sizing: border-box; }
     body {
       min-height: 100vh; margin: 0; padding: 28px 18px;
       display: grid; place-items: center; color: var(--ink);
@@ -211,10 +211,21 @@
 
         // Save the public member profile in Realtime Database under users/{uid}.
         // Passwords are never stored in Realtime Database.
+        const username = email.split("@")[0]
+          .toLowerCase()
+          .replace(/[^a-z0-9_]/g, "_")
+          .slice(0, 30);
+
         await set(ref(database, `users/${createdUser.uid}`), {
           uid: createdUser.uid,
           name: fullName,
+          fullName: fullName,
+          username: username,
           email: email,
+          phone: "",
+          country: "Pakistan",
+          balance: 0,
+          status: "active",
           createdAt: serverTimestamp()
         });
 
