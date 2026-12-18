@@ -55,7 +55,7 @@ a{color:inherit;text-decoration:none}button,input,select{font:inherit}.topbar{he
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
 import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
-import { getDatabase, ref as dbRef, get, push, set, serverTimestamp } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js';
+import { getDatabase, ref as dbRef, get, push, set, update, serverTimestamp } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js';
 import { getStorage, ref as storageRef, uploadBytes } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-storage.js';
 
 const firebaseConfig={
@@ -137,7 +137,7 @@ async function loadDepositForUser(user){
   if(!snapshot.exists()){showPageError('This deposit request was not found in your account. Please return to the Deposit page and try again.');return;}
   const request=snapshot.val();
   if(request.uid!==user.uid){showPageError('This deposit request does not belong to your account.');return;}
-  if(request.status && !['pending','rejected'].includes(String(request.status).toLowerCase())){showPageError('This deposit request is no longer awaiting payment proof. Please contact support.');return;}
+  if(request.status && !['awaiting_payment','pending','rejected'].includes(String(request.status).toLowerCase())){showPageError('This deposit request is no longer awaiting payment proof. Please contact support.');return;}
   const savedPrice=String(request.packageUSD??request.package??requestedPackage??'');
   const savedMethod=String(request.paymentMethod??requestedMethod??'');
   const plan=plans[savedPrice];
@@ -224,6 +224,22 @@ receiptForm.addEventListener('submit',async event=>{
    status:'pending_review',
    submittedAt:serverTimestamp()
   });
+  await update(
+    dbRef(database, `depositRequests/${activeUser.uid}/${activeDepositId}`),
+    {
+      transactionLast4: last4,
+
+      receipt: {
+        storagePath: objectPath,
+        fileName: file.name,
+        contentType: file.type,
+        size: file.size
+      },
+
+      status: 'pending',
+      proofSubmittedAt: serverTimestamp()
+    }
+  );
   showProofMessage('Payment receipt uploaded and submitted successfully. Your payment is now pending admin review.',true);
   receiptInfo.textContent='Uploaded: '+file.name;
   receiptForm.reset();
