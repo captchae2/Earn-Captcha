@@ -20,4 +20,4 @@ export const db = getDatabase(app, firebaseConfig.databaseURL);
 
 // Replace this after creating your admin account in Firebase Authentication.
 // This value is only a UI check; database.rules.json must contain the same UID.
-export const ADMIN_UID = GxDsYSoI5IUXbDHWlf2TXVmqtaA2;
+export const ADMIN_UID = 'PASTE_ADMIN_UID_HERE';

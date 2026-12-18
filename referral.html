@@ -189,7 +189,7 @@
         <a class="nav-item" href="#send-money" data-nav="Send Money"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4 20-7Z"/><path d="M22 2 11 13"/></svg>Send Money</a>
         <a class="nav-item active" href="referral.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg>Referral</a>
         <a class="nav-item" href="withdrawal.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></svg>Withdrawal</a>
-        <a class="nav-item" href="#profile" data-nav="My Profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>My Profile</a>
+        <a class="nav-item" href="profile.html" data-nav="My Profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>My Profile</a>
       </nav>
       <div class="side-label" style="margin-top:18px">Support</div>
       <nav class="side-nav">
@@ -271,7 +271,20 @@
   setupPop('messageBtn','messagePop');setupPop('bellBtn','bellPop');
   let toastTimer;function showToast(message){const el=document.getElementById('toast');el.textContent=message;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),3200);}
   document.querySelectorAll('[data-toast]').forEach(el=>el.addEventListener('click',e=>{e.preventDefault();showToast(el.dataset.toast);closeMenu();}));
-  document.querySelectorAll('.nav-item[data-nav],.top-links a[data-nav]').forEach(el=>el.addEventListener('click',e=>{e.preventDefault();const label=el.dataset.nav;document.querySelectorAll('.nav-item[data-nav]').forEach(n=>n.classList.toggle('active',n.dataset.nav===label));showToast(label==='Dashboard'?'You are viewing your dashboard.':label+' section is ready for integration.');closeMenu();}));
+  const pageTargets={Dashboard:'dashboard.html',Earn:'earn.html',Premium:'premium.html',Referral:'referral.html',Withdrawal:'withdrawal.html','My Profile':'profile.html'};
+  document.querySelectorAll('.nav-item[data-nav],.top-links a[data-nav]').forEach(el=>el.addEventListener('click',e=>{
+    const label=el.dataset.nav;
+    const target=pageTargets[label];
+    closeMenu();
+    if(target){
+      const currentHref=(el.getAttribute('href')||'').split('?')[0];
+      if(currentHref!==target){e.preventDefault();window.location.assign(target);}
+      return;
+    }
+    e.preventDefault();
+    document.querySelectorAll('.nav-item[data-nav]').forEach(n=>n.classList.toggle('active',n.dataset.nav===label));
+    showToast(label+' section is being prepared.');
+  }));
   document.getElementById('signOut').addEventListener('click',e=>{e.preventDefault();showToast('Connect Firebase Authentication to enable sign out.');});
 
   // Referral page interactions (preview mode until Firebase is connected).
