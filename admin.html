@@ -92,6 +92,7 @@
     import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
     import { getAuth, onAuthStateChanged, getIdTokenResult, signOut } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
     import { getDatabase, ref, get, onValue, update, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
+    import { getStorage, ref as storageRef, getDownloadURL } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-storage.js";
 
     // Same Firebase project configuration used by the supplied dashboard.html and index.html.
     const firebaseConfig = {
@@ -115,6 +116,7 @@
     const auth = getAuth(app);
     // Connect explicitly to this project's Asia-Southeast1 Realtime Database instance.
     const db = getDatabase(app, firebaseConfig.databaseURL);
+    const storage = getStorage(app);
 
     const $ = (id) => document.getElementById(id);
     let currentAdmin = null;
@@ -192,7 +194,58 @@
       }).sort((a, b) => Number(b[1]?.createdAt || b[1]?.timestamp || 0) - Number(a[1]?.createdAt || a[1]?.timestamp || 0));
     }
 
-    function renderRequestList(type, data) {
+    async function addReceiptPreview(card, receipt) {
+      const section = createNode("div", "request-receipt");
+      section.style.marginTop = "12px";
+      section.style.paddingTop = "12px";
+      section.style.borderTop = "1px solid rgba(180,207,237,.09)";
+      section.append(createNode("div", "request-meta", "Payment receipt"));
+
+      if (!receipt?.storagePath) {
+        section.append(createNode("div", "request-meta", "No receipt file attached."));
+        card.append(section);
+        return;
+      }
+
+      try {
+        const url = await getDownloadURL(storageRef(storage, receipt.storagePath));
+        if (String(receipt.contentType || "").startsWith("image/")) {
+          const link = createNode("a", "");
+          link.href = url;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          const image = createNode("img", "");
+          image.src = url;
+          image.alt = "User payment receipt";
+          image.loading = "lazy";
+          image.style.display = "block";
+          image.style.width = "100%";
+          image.style.maxWidth = "320px";
+          image.style.maxHeight = "260px";
+          image.style.objectFit = "contain";
+          image.style.marginTop = "8px";
+          image.style.borderRadius = "10px";
+          image.style.background = "#fff";
+          link.append(image);
+          section.append(link);
+        } else {
+          const link = createNode("a", "btn", `Open receipt: ${receipt.fileName || "PDF receipt"}`);
+          link.href = url;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          link.style.display = "inline-flex";
+          link.style.alignItems = "center";
+          link.style.marginTop = "8px";
+          section.append(link);
+        }
+      } catch (error) {
+        console.error("Could not load payment receipt:", error);
+        section.append(createNode("div", "request-meta", `Receipt could not be loaded: ${error.message}`));
+      }
+      card.append(section);
+    }
+
+    async function renderRequestList(type, data) {
       const isDeposit = type === "deposit";
       const list = $(isDeposit ? "depositList" : "withdrawList");
       const entries = pendingEntries(data);
@@ -208,16 +261,25 @@
       }
       for (const [id, record] of entries) {
         const state = statusOf(record);
-        const uid = requestUid(record);
-        const amount = requestAmount(record);
+        const uid = requestUid(record) || record?._uid || "";
+        const amount = isDeposit ? asAmount(record?.packageUSD) : requestAmount(record);
+        const displayId = isDeposit ? (record?._depositId || record?.depositId || id) : id;
         const card = createNode("article", "request");
         const top = createNode("div", "request-top");
         const details = createNode("div", "");
-        details.append(createNode("div", "request-name", `${isDeposit ? "Deposit" : "Withdrawal"} · ${id}`));
+        details.append(createNode("div", "request-name", `${isDeposit ? "Deposit" : "Withdrawal"} · ${displayId}`));
         details.append(createNode("div", "request-meta", `UID: ${uid || "Missing UID"}`));
-        details.append(createNode("div", "request-meta", `Submitted: ${dateText(record?.createdAt ?? record?.timestamp ?? record?.requestedAt)}`));
+        if (record?.name) details.append(createNode("div", "request-meta", `Name: ${record.name}`));
+        if (record?.email) details.append(createNode("div", "request-meta", `Email: ${record.email}`));
+        if (isDeposit && record?.paymentMethod) details.append(createNode("div", "request-meta", `Payment method: ${record.paymentMethod}`));
+        if (isDeposit && Number.isFinite(Number(record?.amountPKR))) details.append(createNode("div", "request-meta", `Amount sent: PKR ${Number(record.amountPKR).toLocaleString("en-PK")}`));
+        if (isDeposit && record?.transactionLast4) details.append(createNode("div", "request-meta", `Transaction ending: •••• ${record.transactionLast4}`));
+        details.append(createNode("div", "request-meta", `Submitted: ${dateText(record?.proofSubmittedAt ?? record?.createdAt ?? record?.timestamp ?? record?.requestedAt)}`));
         const right = createNode("div", "request-amount", Number.isFinite(amount) ? money(amount) : "Invalid amount");
         top.append(details, right);
+        card.append(top);
+        if (isDeposit) await addReceiptPreview(card, record?.receipt);
+
         const bottom = createNode("div", "request-bottom");
         const badge = createNode("span", `status ${state}`, state);
         const actions = createNode("div", "actions");
@@ -225,29 +287,42 @@
         if (state === "pending") {
           const approve = createNode("button", "btn btn-approve", "Approve");
           approve.type = "button";
-          approve.addEventListener("click", () => processRequest(type, id, "approved", approve));
+          approve.addEventListener("click", () => processRequest(type, id, "approved", approve, record));
           const reject = createNode("button", "btn btn-reject", "Reject");
           reject.type = "button";
-          reject.addEventListener("click", () => processRequest(type, id, "rejected", reject));
+          reject.addEventListener("click", () => processRequest(type, id, "rejected", reject, record));
           actions.append(approve, reject);
         } else if (lockExpired) {
           const resumeDecision = record?.processingDecision || "approved";
           const resume = createNode("button", "btn btn-approve", resumeDecision === "rejected" ? "Resume reject" : "Resume approval");
           resume.type = "button";
-          resume.addEventListener("click", () => processRequest(type, id, resumeDecision, resume));
+          resume.addEventListener("click", () => processRequest(type, id, resumeDecision, resume, record));
           actions.append(resume);
         } else {
           actions.append(createNode("span", "request-meta", "Processing lock active. This request will become recoverable after 2 minutes."));
         }
         bottom.append(badge, actions);
-        card.append(top, bottom);
+        card.append(bottom);
         list.append(card);
       }
     }
 
     function watchQueues() {
       onValue(ref(db, DB_PATHS.deposits), (snapshot) => {
-        depositsCache = snapshot.val() || {};
+        const groupedDeposits = snapshot.val() || {};
+        const flattenedDeposits = {};
+        for (const [uid, userDeposits] of Object.entries(groupedDeposits)) {
+          for (const [depositId, record] of Object.entries(userDeposits || {})) {
+            if (!record || typeof record !== "object") continue;
+            flattenedDeposits[`${uid}__${depositId}`] = {
+              ...record,
+              uid: record.uid || uid,
+              _uid: uid,
+              _depositId: depositId
+            };
+          }
+        }
+        depositsCache = flattenedDeposits;
         renderRequestList("deposit", depositsCache);
         setConnection("online", "Database connected");
       }, (error) => {
@@ -299,10 +374,17 @@
       } catch (error) { console.error("Could not release request lock:", error); }
     }
 
-    async function processRequest(type, id, decision, button) {
+    async function processRequest(type, id, decision, button, record = null) {
       if (!currentAdmin) return;
       const path = type === "deposit" ? DB_PATHS.deposits : DB_PATHS.withdrawals;
-      const requestRef = ref(db, `${path}/${id}`);
+      const uidHint = record?._uid || requestUid(record);
+      const depositId = record?._depositId || record?.depositId || id;
+      if (type === "deposit" && !uidHint) {
+        toast("This deposit is missing its member UID.", true);
+        return;
+      }
+      const requestPath = type === "deposit" ? `${path}/${uidHint}/${depositId}` : `${path}/${id}`;
+      const requestRef = ref(db, requestPath);
       if (button) button.disabled = true;
       try {
         const requestSnapshot = await get(requestRef);
@@ -310,11 +392,13 @@
         const request = requestSnapshot.val();
         const currentState = statusOf(request);
         const effectiveDecision = currentState === "processing" ? (request.processingDecision || decision) : decision;
-        const uid = requestUid(request);
-        const amount = requestAmount(request);
+        const uid = requestUid(request) || uidHint;
+        // Deposit packageUSD is the member's USD credit. amountPKR is only the local payment amount.
+        const amount = type === "deposit" ? asAmount(request.packageUSD) : requestAmount(request);
+        const ledgerId = type === "deposit" ? (request.depositId || depositId) : id;
         if (!uid) throw new Error("This request has no UID. Check its record before reviewing it.");
         if (!Number.isFinite(amount)) throw new Error("This request has an invalid or missing amount.");
-        await claimRequest(requestRef, id, effectiveDecision);
+        await claimRequest(requestRef, ledgerId, effectiveDecision);
 
         if (effectiveDecision === "rejected") {
           await update(requestRef, { status: "rejected", reviewedAt: serverTimestamp(), reviewedBy: currentAdmin.uid, processingAt: null, processingBy: null, processingDecision: null });
@@ -331,7 +415,7 @@
           alreadyApplied = false;
           if (!current || typeof current !== "object") { transactionProblem = "Member record was not found under users/{uid}."; return; }
           const ledger = current[ledgerKey] || {};
-          if (ledger[id]) { alreadyApplied = true; return current; }
+          if (ledger[ledgerId]) { alreadyApplied = true; return current; }
           if (type === "withdrawal" && current.accountLocked === true) { transactionProblem = "This member account is locked. Withdrawal approval is blocked."; return; }
           if (type === "withdrawal" && current.balanceLocked === true) { transactionProblem = "This member balance is locked. Withdrawal approval is blocked."; return; }
           const balanceKey = Object.prototype.hasOwnProperty.call(current, "balance") ? "balance" : (Object.prototype.hasOwnProperty.call(current, "walletBalance") ? "walletBalance" : "balance");
@@ -342,7 +426,7 @@
           return {
             ...current,
             [balanceKey]: Number(nextBalance.toFixed(3)),
-            [ledgerKey]: { ...ledger, [id]: { amount, processedAt: Date.now(), adminUid: currentAdmin.uid } },
+            [ledgerKey]: { ...ledger, [ledgerId]: { amount, processedAt: Date.now(), adminUid: currentAdmin.uid } },
             balanceUpdatedAt: Date.now(),
             balanceUpdatedBy: currentAdmin.uid
           };
