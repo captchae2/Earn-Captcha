@@ -387,6 +387,14 @@
         }
 
         const memberRef = ref(db, `${DB_PATHS.users}/${uid}`);
+
+        // Load the member record before starting the balance transaction.
+        const memberSnapshot = await get(memberRef);
+
+        if (!memberSnapshot.exists()) {
+          throw new Error(`Member record not found at users/${uid}.`);
+        }
+
         let transactionProblem = "";
         let alreadyApplied = false;
         const ledgerKey = type === "deposit" ? "_adminProcessedDeposits" : "_adminProcessedWithdrawals";
