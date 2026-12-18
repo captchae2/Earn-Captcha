@@ -398,23 +398,76 @@
         let transactionProblem = "";
         let alreadyApplied = false;
         const ledgerKey = type === "deposit" ? "_adminProcessedDeposits" : "_adminProcessedWithdrawals";
+        let usedSnapshotFallback = false;
+        const memberFromGet = memberSnapshot.val();
+
         const result = await runTransaction(memberRef, (current) => {
           transactionProblem = "";
           alreadyApplied = false;
-          if (!current || typeof current !== "object") { transactionProblem = "Member record was not found under users/{uid}."; return; }
-          const ledger = current[ledgerKey] || {};
-          if (ledger[ledgerId]) { alreadyApplied = true; return current; }
-          if (type === "withdrawal" && current.accountLocked === true) { transactionProblem = "This member account is locked. Withdrawal approval is blocked."; return; }
-          if (type === "withdrawal" && current.balanceLocked === true) { transactionProblem = "This member balance is locked. Withdrawal approval is blocked."; return; }
-          const balanceKey = Object.prototype.hasOwnProperty.call(current, "balance") ? "balance" : (Object.prototype.hasOwnProperty.call(current, "walletBalance") ? "walletBalance" : "balance");
-          const balance = Number(current[balanceKey] ?? 0);
-          if (!Number.isFinite(balance) || balance < 0) { transactionProblem = "Member balance is not a valid number."; return; }
-          if (type === "withdrawal" && balance < amount) { transactionProblem = `Insufficient member balance (${money(balance)}).`; return; }
-          const nextBalance = type === "deposit" ? balance + amount : balance - amount;
+
+          let memberData = current;
+
+          // Firebase may initially provide null because the record
+          // has not yet been loaded into the transaction's local cache.
+          if (memberData === null && !usedSnapshotFallback) {
+            usedSnapshotFallback = true;
+            memberData = memberFromGet;
+          }
+
+          if (!memberData || typeof memberData !== "object") {
+            transactionProblem = "Member record was not found under users/{uid}.";
+            return;
+          }
+
+          const ledger = memberData[ledgerKey] || {};
+
+          // Prevent crediting the same deposit more than once.
+          if (ledger[ledgerId]) {
+            alreadyApplied = true;
+            return memberData;
+          }
+
+          if (type === "withdrawal" && memberData.accountLocked === true) {
+            transactionProblem = "This member account is locked.";
+            return;
+          }
+
+          if (type === "withdrawal" && memberData.balanceLocked === true) {
+            transactionProblem = "This member balance is locked.";
+            return;
+          }
+
+          const balanceKey = Object.prototype.hasOwnProperty.call(memberData, "balance")
+            ? "balance"
+            : "balance";
+
+          const balance = Number(memberData[balanceKey] ?? 0);
+
+          if (!Number.isFinite(balance) || balance < 0) {
+            transactionProblem = "Member balance is not valid.";
+            return;
+          }
+
+          if (type === "withdrawal" && balance < amount) {
+            transactionProblem = `Insufficient balance (${money(balance)}).`;
+            return;
+          }
+
+          const nextBalance = type === "deposit"
+            ? balance + amount
+            : balance - amount;
+
           return {
-            ...current,
+            ...memberData,
             [balanceKey]: Number(nextBalance.toFixed(3)),
-            [ledgerKey]: { ...ledger, [ledgerId]: { amount, processedAt: Date.now(), adminUid: currentAdmin.uid } },
+            [ledgerKey]: {
+              ...ledger,
+              [ledgerId]: {
+                amount,
+                processedAt: Date.now(),
+                adminUid: currentAdmin.uid
+              }
+            },
             balanceUpdatedAt: Date.now(),
             balanceUpdatedBy: currentAdmin.uid
           };
