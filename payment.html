@@ -35,8 +35,8 @@ a{color:inherit;text-decoration:none}button,input,select{font:inherit}.topbar{he
       <div class="receipt-grid">
         <div class="form-field">
           <label for="receiptFile">Payment receipt</label>
-          <input id="receiptFile" name="receipt" type="file" accept="image/*,application/pdf" required>
-          <small class="form-hint">Upload a clear screenshot or PDF receipt (maximum 5 MB).</small>
+          <input id="receiptFile" name="receipt" type="file" accept="image/jpeg,image/png,image/webp" required>
+          <small class="form-hint">Upload a clear JPG, PNG or WEBP screenshot (maximum 5 MB before compression). It will be compressed before saving.</small>
           <div class="file-info" id="receiptFileInfo" aria-live="polite">No receipt selected yet.</div>
           <div class="receipt-preview" id="receiptPreview"><img id="receiptPreviewImage" alt="Payment receipt preview"><span id="receiptPreviewName"></span></div>
         </div>
@@ -55,8 +55,7 @@ a{color:inherit;text-decoration:none}button,input,select{font:inherit}.topbar{he
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
 import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
-import { getDatabase, ref as dbRef, get, push, set, update, serverTimestamp } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js';
-import { getStorage, ref as storageRef, uploadBytes } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-storage.js';
+import { getDatabase, ref as dbRef, get, update, serverTimestamp } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js';
 
 const firebaseConfig={
  apiKey:'AIzaSyBUtcHoQtvwxabQoZrkefieLgezeqMMRls',
@@ -71,7 +70,6 @@ const firebaseConfig={
 const app=initializeApp(firebaseConfig);
 const auth=getAuth(app);
 const database=getDatabase(app);
-const storage=getStorage(app);
 
 const plans={'3':{price:3,reward:'$0.01',daily:100},'10':{price:10,reward:'$0.01',daily:200},'20':{price:20,reward:'$0.01',daily:900},'40':{price:40,reward:'$0.02',daily:900},'80':{price:80,reward:'$0.04',daily:900},'160':{price:160,reward:'$0.08',daily:900},'320':{price:320,reward:'$0.20',daily:300},'640':{price:640,reward:'$0.40',daily:300}};
 const methods={
@@ -170,15 +168,62 @@ onAuthStateChanged(auth,async user=>{
  await loadDepositForUser(user);
 });
 
-const allowedTypes=['image/jpeg','image/png','image/webp','image/gif','application/pdf'];
+// Compress the receipt in the browser and save it directly in Realtime Database.
+// The stored data URL is capped to keep database writes reasonably small.
+async function compressReceiptImage(file) {
+  if (!file || !['image/jpeg','image/png','image/webp'].includes(file.type)) {
+    throw new Error('Please upload a JPG, PNG or WEBP image.');
+  }
+
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const image = await new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error('The selected image could not be opened. Please choose another image.'));
+      img.src = objectUrl;
+    });
+
+    let maxDimension = 1400;
+    let bestDataUrl = '';
+    for (let attempt = 0; attempt < 10; attempt++) {
+      const scale = Math.min(1, maxDimension / Math.max(image.naturalWidth, image.naturalHeight));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      const context = canvas.getContext('2d', { alpha: false });
+      if (!context) throw new Error('Image compression is not supported in this browser.');
+      context.fillStyle = '#ffffff';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+
+      const quality = [0.78, 0.70, 0.62, 0.55][attempt % 4];
+      bestDataUrl = canvas.toDataURL('image/jpeg', quality);
+      if (bestDataUrl.length <= 300000) {
+        return {
+          imageData: bestDataUrl,
+          size: Math.round((bestDataUrl.length - bestDataUrl.indexOf(',') - 1) * 0.75),
+          width: canvas.width,
+          height: canvas.height
+        };
+      }
+      if (attempt % 2 === 1) maxDimension = Math.round(maxDimension * 0.82);
+    }
+    throw new Error('This receipt image is still too large after compression. Please upload a smaller or clearer screenshot.');
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
+const allowedTypes=['image/jpeg','image/png','image/webp'];
 receiptInput.addEventListener('change',()=>{
  const file=receiptInput.files&&receiptInput.files[0];
  preview.style.display='none';
  if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl='';}
  if(!file){receiptInfo.textContent='No receipt selected yet.';return;}
  if(!allowedTypes.includes(file.type)){
-  receiptInput.value='';receiptInfo.textContent='Please choose a JPG, PNG, WEBP, GIF or PDF receipt.';
-  showProofMessage('Unsupported file type. Please upload an image or PDF receipt.');return;
+  receiptInput.value='';receiptInfo.textContent='Please choose a JPG, PNG or WEBP image receipt.';
+  showProofMessage('Unsupported file type. Please upload a JPG, PNG or WEBP image.');return;
  }
  if(file.size>5*1024*1024){
   receiptInput.value='';receiptInfo.textContent='File is larger than 5 MB.';
@@ -201,55 +246,37 @@ receiptForm.addEventListener('submit',async event=>{
  if(!activeUser){showProofMessage('Please log in before submitting payment proof.');return;}
  if(!pageReady||!activeDepositId){showProofMessage('Your deposit request has not been verified yet. Please reload the page or return to Deposit.');return;}
  if(!file){showProofMessage('Please upload your payment receipt first.');receiptInput.focus();return;}
- if(!allowedTypes.includes(file.type)||file.size>5*1024*1024){showProofMessage('Please upload a valid image or PDF receipt under 5 MB.');receiptInput.focus();return;}
+ if(!allowedTypes.includes(file.type)||file.size>5*1024*1024){showProofMessage('Please upload a JPG, PNG or WEBP image under 5 MB.');receiptInput.focus();return;}
  if(!/^[0-9]{4}$/.test(last4)){showProofMessage('Please enter exactly the last 4 digits of your transaction ID.');last4Input.focus();return;}
- submitButton.disabled=true;submitButton.textContent='Uploading receipt…';
+ submitButton.disabled=true;submitButton.textContent='Saving receipt…';
  try{
-  const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,'_').slice(0,100)||'receipt';
-  const objectPath=`paymentReceipts/${activeUser.uid}/${activeDepositId}/${Date.now()}_${safeName}`;
-  const fileRef=storageRef(storage,objectPath);
-  const metadata={contentType:file.type,customMetadata:{uid:activeUser.uid,depositId:activeDepositId}};
-  await uploadBytes(fileRef,file,metadata);
-  const proofRef=push(dbRef(database,`paymentProofs/${activeUser.uid}/${activeDepositId}`));
-  await set(proofRef,{
-   uid:activeUser.uid,
-   name:activeUser.displayName||activeDeposit.name||'',
-   email:activeUser.email||activeDeposit.email||'',
-   depositId:activeDepositId,
-   packageUSD:Number(activeDeposit.packageUSD),
-   amountPKR:Number(activeDeposit.amountPKR),
-   paymentMethod:String(activeDeposit.paymentMethod),
-   transactionLast4:last4,
-   receipt:{storagePath:objectPath,fileName:file.name,contentType:file.type,size:file.size},
-   status:'pending_review',
-   submittedAt:serverTimestamp()
-  });
+  const compressed = await compressReceiptImage(file);
   await update(
     dbRef(database, `depositRequests/${activeUser.uid}/${activeDepositId}`),
     {
       transactionLast4: last4,
-
       receipt: {
-        storagePath: objectPath,
+        imageData: compressed.imageData,
         fileName: file.name,
-        contentType: file.type,
-        size: file.size
+        contentType: 'image/jpeg',
+        size: compressed.size,
+        width: compressed.width,
+        height: compressed.height
       },
-
       status: 'pending',
       proofSubmittedAt: serverTimestamp()
     }
   );
-  showProofMessage('Payment receipt uploaded and submitted successfully. Your payment is now pending admin review.',true);
+  showProofMessage('Payment receipt saved successfully. Your payment is now pending admin review.',true);
   receiptInfo.textContent='Uploaded: '+file.name;
   receiptForm.reset();
   preview.style.display='none';
   if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl='';}
  }catch(error){
   console.error('Payment proof upload failed:',error);
-  const message=error?.code==='storage/unauthorized'||error?.code==='PERMISSION_DENIED'
-   ?'Firebase denied this upload. Please check Realtime Database and Storage security rules.'
-   :'Could not submit your receipt. Please check your connection and try again.';
+  const message=error?.code==='PERMISSION_DENIED'||error?.code==='database/permission-denied'
+   ?'Firebase denied this save. Please check your Realtime Database rules.'
+   :(error.message||'Could not submit your receipt. Please check your connection and try again.');
   showProofMessage(message);
  }finally{
   submitButton.disabled=false;submitButton.textContent='Submit Payment Details';
