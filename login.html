@@ -118,18 +118,73 @@
     <p class="footnote">Secure sign-in powered by Firebase Authentication.</p>
   </main>
 
-  <script>
-    const loginForm = document.getElementById('loginForm');
-    const formMessage = document.getElementById('formMessage');
-
-    loginForm.addEventListener('submit', event => {
+  <script type="module">
+    const form = document.getElementById('loginForm');
+    const message = document.getElementById('formMessage');
+    const button = form.querySelector('button[type="submit"]');
+    let signIn = null;
+    let firebaseLoadError = null;
+    const showMessage = text => { message.textContent = text; message.style.display = 'block'; };
+    const explainError = error => {
+      const map = {
+        'auth/operation-not-allowed': 'Email/Password sign-in is not enabled in Firebase Authentication.',
+        'auth/unauthorized-domain': 'This website domain is not in Firebase Authorized domains. Add the hostname shown in your browser address bar.',
+        'auth/invalid-credential': 'Email or password is incorrect.',
+        'auth/user-not-found': 'No account exists for this email. Please register first.',
+        'auth/wrong-password': 'Email or password is incorrect.',
+        'auth/too-many-requests': 'Too many attempts. Please try again later.',
+        'auth/network-request-failed': 'Network request failed. Check your internet connection.'
+      };
+      return map[error?.code] || `${error?.code ? error.code + ': ' : ''}${error?.message || 'Unknown Firebase error.'}`;
+    };
+    form.addEventListener('submit', async event => {
       event.preventDefault();
-      if (!loginForm.reportValidity()) return;
-      formMessage.style.display = 'block';
-      formMessage.textContent = 'Your details are valid. Connect Firebase Authentication to sign in securely.';
+      event.stopImmediatePropagation();
+      if (!form.reportValidity()) return;
+      if (!signIn) { showMessage(firebaseLoadError ? explainError(firebaseLoadError) : 'Firebase is still connecting. Please try again in a moment.'); return; }
+      button.disabled = true;
+      showMessage('Signing in securely…');
+      try {
+        const email = document.getElementById('email').value.trim().toLowerCase();
+        const password = document.getElementById('password').value;
+        await signIn(email, password);
+        showMessage('Login successful. Opening your dashboard…');
+        const requested = new URLSearchParams(location.search).get('return') || 'dashboard.html';
+        const safe = /^(dashboard|earn|premium|deposit|payment|withdrawal|referral|profile)\.html(?:\?.*)?$/i.test(requested) ? requested : 'dashboard.html';
+        location.replace(safe);
+      } catch (error) {
+        console.error('Earn Captcha login failed:', error);
+        showMessage(explainError(error));
+        button.disabled = false;
+      }
     });
+    button.disabled = true;
+    showMessage('Connecting to Firebase…');
+    try {
+      const version = '13.5.1';
+      const [appApi, authApi] = await Promise.all([
+        import(`https://www.gstatic.com/firebasejs/${version}/firebase-app.js`),
+        import(`https://www.gstatic.com/firebasejs/${version}/firebase-auth.js`)
+      ]);
+      const config = {
+        apiKey: 'AIzaSyBUtcHoQtvwxabQoZrkefieLgezeqMMRls',
+        authDomain: 'earn-captcha-4b5c1.firebaseapp.com',
+        projectId: 'earn-captcha-4b5c1',
+        messagingSenderId: '1088364778086',
+        appId: '1:1088364778086:web:c62fa38089a7f4576353a7',
+        measurementId: 'G-MDK1XDE2QT'
+      };
+      const app = appApi.getApps().length ? appApi.getApp() : appApi.initializeApp(config);
+      const auth = authApi.getAuth(app);
+      signIn = (email, password) => authApi.signInWithEmailAndPassword(auth, email, password);
+      button.disabled = false;
+      message.style.display = 'none';
+    } catch (error) {
+      firebaseLoadError = error;
+      console.error('Firebase SDK failed to load:', error);
+      button.disabled = false;
+      showMessage('Firebase SDK could not load. Open the site through its website URL (not the GitHub file preview), and check your internet connection. Details: ' + (error?.message || error));
+    }
   </script>
-
-<script type="module" src="./firebase-page.js"></script>
 </body>
 </html>
