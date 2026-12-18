@@ -188,7 +188,21 @@
           showToast('Your member profile was not found. Please contact support.');
           return;
         }
-        // The current registration schema has no wallet balance field, so retain the displayed placeholder.
+        // Show the member's live Firebase balance.
+        onValue(
+          ref(database, `users/${user.uid}/balance`),
+          snapshot => {
+            const balance = Number(snapshot.val() ?? 0);
+
+            if (Number.isFinite(balance) && balance >= 0) {
+              balanceElement.textContent = `$${balance.toFixed(3)}`;
+            }
+          },
+          error => {
+            console.error("Balance loading error:", error);
+            showToast("Could not load your balance.");
+          }
+        );
       } catch (error) {
         console.error('Could not read the Firebase member profile:', error);
         showToast('Could not load your member profile. Please check your connection.');
