@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#081526">
+  <meta name="description" content="Manage your Earn Captcha profile">
+  <title>Earn Captcha — My Profile</title>
+  <style>
+    :root{
+      --bg:#081526;--bg2:#0b1b30;--panel:#10243b;--panel2:#132a44;
+      --line:rgba(180,207,237,.13);--ink:#f4f8ff;--muted:#9aabc1;--muted2:#71839b;
+      --mint:#69f0c0;--mint2:#37d9ad;--blue:#66b8ff;--violet:#9a7bff;
+      --shadow:0 22px 60px rgba(0,0,0,.22);--radius:20px;--side:258px;
+    }
+    *{box-sizing:border-box}
+    html{scroll-behavior:smooth}
+    body{margin:0;min-height:100vh;color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+      background:radial-gradient(850px 520px at 88% 0%,rgba(55,217,173,.12),transparent 64%),radial-gradient(740px 520px at 2% 55%,rgba(102,184,255,.10),transparent 68%),var(--bg);}
+    button,a{font:inherit;-webkit-tap-highlight-color:transparent}a{color:inherit;text-decoration:none}button{cursor:pointer}
+    .app{min-height:100vh}
+    .topbar{height:76px;position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:22px;padding:0 30px;
+      background:rgba(8,21,38,.88);backdrop-filter:blur(18px);border-bottom:1px solid var(--line)}
+    .icon-btn{width:42px;height:42px;display:grid;place-items:center;border:1px solid var(--line);border-radius:13px;background:rgba(255,255,255,.035);color:#dce9f6;transition:.2s}
+    .icon-btn:hover{border-color:rgba(105,240,192,.42);color:var(--mint);background:rgba(105,240,192,.07)}
+    .icon-btn svg{width:19px;height:19px}
+    .menu-toggle{display:grid}
+    .brand{display:flex;align-items:center;min-width:0;width:142px;height:62px;flex:0 0 auto}
+    .brand-logo{display:block;width:100%;height:100%;object-fit:contain;object-position:left center}
+    .sidebar-brand{display:flex;align-items:center;justify-content:center;padding:2px 8px 18px;margin-bottom:6px;border-bottom:1px solid var(--line)}
+    .sidebar-brand img{display:block;width:min(190px,100%);height:82px;object-fit:contain}
+    .top-spacer{flex:1}
+    .top-links{display:flex;align-items:center;gap:28px;color:#bdcadd;font-size:13px;font-weight:650}
+    .top-links a:hover{color:var(--mint)}
+    .top-actions{display:flex;align-items:center;gap:9px}
+    .notify-wrap{position:relative}
+    .count{position:absolute;right:1px;top:0;min-width:16px;height:16px;padding:0 4px;border-radius:99px;display:grid;place-items:center;background:var(--mint);color:#06251c;font-size:9px;font-weight:900;border:2px solid var(--bg)}
+    .notice-pop{position:absolute;right:0;top:52px;width:270px;padding:15px;border:1px solid var(--line);border-radius:15px;background:#10243b;box-shadow:var(--shadow);display:none}
+    .notice-pop.show{display:block}.notice-pop strong{font-size:13px}.notice-pop p{margin:7px 0 0;color:var(--muted);font-size:12px;line-height:1.6}
+    .layout{display:flex;min-height:calc(100vh - 76px)}
+    .sidebar{position:fixed;z-index:50;top:76px;bottom:0;left:0;width:var(--side);padding:18px 15px 25px;border-right:1px solid var(--line);background:rgba(9,24,42,.98);display:flex;flex-direction:column;overflow-y:auto;transform:translateX(-105%);box-shadow:20px 0 55px rgba(0,0,0,.35);transition:transform .25s ease}
+    .sidebar.open{transform:translateX(0)}
+    .side-label{padding:7px 12px 12px;color:#6f849e;font-size:10px;font-weight:800;letter-spacing:.15em;text-transform:uppercase}
+    .side-nav{display:grid;gap:5px}
+    .nav-item{height:45px;display:flex;align-items:center;gap:12px;padding:0 13px;border:1px solid transparent;border-radius:12px;color:#b4c3d5;background:transparent;font-size:13px;font-weight:650;transition:.18s}
+    .nav-item svg{width:18px;height:18px;flex:0 0 auto;color:#8da2bb}
+    .nav-item:hover{background:rgba(255,255,255,.045);color:white}
+    .nav-item.active{color:#06251c;background:linear-gradient(115deg,#8dffd0,#42dfb5);box-shadow:0 8px 22px rgba(55,217,173,.16)}
+    .nav-item.active svg{color:#06251c}
+    .side-bottom{margin-top:auto;padding-top:25px}
+    .help-card{padding:15px;border:1px solid rgba(105,240,192,.16);border-radius:15px;background:linear-gradient(145deg,rgba(105,240,192,.09),rgba(102,184,255,.04))}
+    .help-card strong{font-size:12px}.help-card p{margin:6px 0 12px;color:var(--muted);font-size:11px;line-height:1.6}
+    .help-link{display:inline-flex;align-items:center;gap:7px;color:var(--mint);font-size:11px;font-weight:800}
+    .signout{margin-top:14px;color:#ff9a9a}
+    .signout svg{color:#ff8585}
+    .main{flex:1;min-width:0;padding:35px clamp(22px,4vw,56px) 55px}
+    .content{width:min(1160px,100%);margin:0 auto}
+    .welcome-row{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin-bottom:29px}
+    .welcome-kicker{display:inline-flex;align-items:center;gap:8px;padding:6px 11px;border:1px solid rgba(105,240,192,.18);border-radius:999px;background:rgba(105,240,192,.07);color:#b8ffe6;font-size:10px;font-weight:850;letter-spacing:.09em;text-transform:uppercase}
+    .welcome-kicker svg{width:13px;height:13px;color:var(--mint)}
+    h1{margin:12px 0 4px;font-size:clamp(25px,3vw,34px);letter-spacing:-.055em;line-height:1.15}
+    h1 .user-name{background:linear-gradient(90deg,var(--mint),#80c9ff);background-clip:text;-webkit-background-clip:text;color:transparent}
+    .welcome-copy{margin:0;color:var(--muted);font-size:14px}
+    .date-pill{display:inline-flex;align-items:center;gap:8px;white-space:nowrap;padding:10px 13px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.025);color:#b6c5d8;font-size:11px;font-weight:650}
+    .date-pill svg{width:15px;height:15px;color:var(--mint)}
+    .stats-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}
+    .stat-card{position:relative;min-height:143px;padding:18px 17px 16px;border:1px solid var(--line);border-radius:18px;background:linear-gradient(145deg,rgba(19,42,68,.96),rgba(14,34,57,.93));box-shadow:0 12px 28px rgba(0,0,0,.10);overflow:hidden}
+    .stat-card:after{content:"";position:absolute;width:115px;height:115px;right:-50px;top:-55px;border-radius:50%;background:var(--glow);opacity:.12;filter:blur(8px)}
+    .stat-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+    .stat-icon{width:38px;height:38px;display:grid;place-items:center;border-radius:13px;color:white;background:var(--icon-bg);box-shadow:0 7px 18px color-mix(in srgb,var(--icon-bg) 25%,transparent)}
+    .stat-icon svg{width:19px;height:19px}
+    .stat-trend{font-size:10px;color:#7f94ab}
+    .stat-label{margin:14px 0 5px;color:#9eafc4;font-size:10px;font-weight:800;letter-spacing:.055em;text-transform:uppercase}
+    .stat-value{font-size:clamp(20px,2vw,25px);font-weight:850;letter-spacing:-.045em;color:#f5f8fd;line-height:1.15}
+    .stat-note{margin-top:7px;color:#71869f;font-size:10px}
+    .deposit-card{margin-top:20px;padding:23px 25px;border:1px solid var(--line);border-radius:19px;background:linear-gradient(110deg,rgba(17,39,64,.96),rgba(15,43,62,.86));box-shadow:0 14px 35px rgba(0,0,0,.10);display:flex;align-items:center;justify-content:space-between;gap:20px}
+    .deposit-title{margin:0;font-size:14px;font-weight:800;letter-spacing:-.015em}
+    .deposit-copy{margin:5px 0 12px;color:var(--muted);font-size:12px}
+    .deposit-value{font-size:29px;font-weight:900;letter-spacing:-.055em;color:var(--mint)}
+    .deposit-side{display:flex;align-items:center;gap:12px;color:#91a8bf;font-size:11px;text-align:right}
+    .deposit-side .ring{width:44px;height:44px;display:grid;place-items:center;border:1px solid rgba(105,240,192,.22);border-radius:50%;background:rgba(105,240,192,.07);color:var(--mint)}
+    .deposit-side svg{width:19px;height:19px}
+    .lower-grid{display:grid;grid-template-columns:1.25fr .75fr;gap:16px;margin-top:19px}
+    .panel{padding:20px;border:1px solid var(--line);border-radius:18px;background:rgba(16,36,59,.78)}
+    .panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:17px}
+    .panel-title{margin:0;font-size:14px;font-weight:800}
+    .panel-link{color:var(--mint);font-size:11px;font-weight:750}
+    .empty-state{display:flex;align-items:center;gap:13px;padding:15px 0 5px;color:var(--muted)}
+    .empty-icon{width:40px;height:40px;display:grid;place-items:center;border-radius:13px;background:rgba(102,184,255,.10);color:var(--blue)}
+    .empty-icon svg{width:19px;height:19px}.empty-state strong{display:block;color:#dce7f4;font-size:12px}.empty-state p{margin:4px 0 0;font-size:11px}
+    .quick-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+    .quick-btn{min-height:43px;display:flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--line);border-radius:11px;background:rgba(255,255,255,.025);color:#d8e5f2;font-size:11px;font-weight:750;transition:.2s}
+    .quick-btn svg{width:15px;height:15px;color:var(--mint)}.quick-btn:hover{border-color:rgba(105,240,192,.35);background:rgba(105,240,192,.06)}
+    .footer-note{margin:25px 0 0;color:#6f849b;font-size:10px;text-align:center}
+    .overlay{position:fixed;inset:0;z-index:40;background:rgba(1,8,17,.68);backdrop-filter:blur(4px);opacity:0;visibility:hidden;transition:.22s}
+    .overlay.show{opacity:1;visibility:visible}
+    .toast{position:fixed;right:22px;bottom:22px;z-index:60;max-width:min(340px,calc(100% - 44px));padding:13px 16px;border:1px solid rgba(105,240,192,.25);border-radius:13px;background:#102a40;color:#eafbf5;box-shadow:var(--shadow);font-size:12px;opacity:0;transform:translateY(10px);pointer-events:none;transition:.2s}
+    .toast.show{opacity:1;transform:translateY(0)}
+    @media(max-width:1180px){.stats-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.stat-card{min-height:135px}}
+    @media(max-width:760px){
+      .topbar{height:66px;padding:0 16px;gap:13px}.brand{width:120px;height:54px}.top-links{display:none}.topbar .menu-toggle{display:grid}.top-actions{gap:5px}.top-actions .icon-btn{width:38px;height:38px}
+      .layout{min-height:calc(100vh - 66px)}.sidebar{top:66px;width:min(285px,86vw);background:#0b1b30}
+      .main{padding:25px 16px 40px}.welcome-row{align-items:flex-start;margin-bottom:21px}.date-pill{display:none}.stats-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.stat-card{padding:15px 13px;min-height:132px;border-radius:16px}.stat-label{font-size:9px;margin-top:12px}.stat-value{font-size:22px}.stat-note{font-size:9px}
+      .deposit-card{margin-top:13px;padding:19px 17px;border-radius:16px}.deposit-value{font-size:26px}.deposit-side{display:none}.lower-grid{grid-template-columns:1fr;gap:12px;margin-top:13px}.panel{padding:17px}.footer-note{line-height:1.6}
+    }
+    @media(max-width:390px){.topbar{padding:0 11px;gap:9px}.brand{width:108px;height:49px}.top-actions .icon-btn{width:35px;height:35px}.stats-grid{gap:8px}.stat-card{padding:13px 11px}.stat-value{font-size:20px}.main{padding-inline:12px}}
+    @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important}}
+
+    /* My Profile page */
+    .profile-intro{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;margin-bottom:22px}
+    .profile-intro h1{margin-top:12px}
+    .profile-hero{position:relative;display:flex;align-items:center;gap:18px;padding:22px 24px;border:1px solid rgba(105,240,192,.18);border-radius:20px;background:linear-gradient(115deg,rgba(18,49,68,.97),rgba(16,39,65,.94));box-shadow:0 16px 35px rgba(0,0,0,.13);overflow:hidden}
+    .profile-hero:after{content:"";position:absolute;right:-55px;top:-90px;width:230px;height:230px;border-radius:50%;background:rgba(55,217,173,.10);filter:blur(4px);pointer-events:none}
+    .profile-avatar{width:76px;height:76px;flex:0 0 76px;display:grid;place-items:center;border-radius:23px;border:1px solid rgba(105,240,192,.35);background:linear-gradient(135deg,#1fbea0,#3f93d8 58%,#8173ed);color:#fff;font-size:25px;font-weight:900;letter-spacing:-.05em;box-shadow:0 12px 28px rgba(42,190,168,.18)}
+    .profile-hero-copy{min-width:0;position:relative;z-index:1}
+    .profile-hero-copy h2{margin:0 0 5px;font-size:20px;letter-spacing:-.035em}
+    .profile-hero-copy p{margin:0;color:var(--muted);font-size:12px;line-height:1.6;overflow-wrap:anywhere}
+    .profile-tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:11px}
+    .profile-tag{display:inline-flex;align-items:center;gap:6px;padding:6px 9px;border:1px solid rgba(105,240,192,.17);border-radius:99px;background:rgba(105,240,192,.07);color:#baf9e2;font-size:10px;font-weight:750}
+    .profile-tag.neutral{border-color:var(--line);background:rgba(255,255,255,.035);color:#b6c7d9}
+    .profile-hero-side{position:relative;z-index:1;margin-left:auto;display:flex;align-items:center;gap:10px;flex:0 0 auto}
+    .profile-edit-btn,.profile-save-btn,.profile-reset-btn{min-height:42px;padding:0 15px;border-radius:11px;border:1px solid rgba(105,240,192,.28);background:linear-gradient(110deg,#53ddb4,#2dbf9c);color:#06251c;font-size:11px;font-weight:850;transition:.18s}
+    .profile-edit-btn:hover,.profile-save-btn:hover{filter:brightness(1.07);transform:translateY(-1px)}
+    .profile-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(270px,.8fr);gap:16px;margin-top:17px;align-items:start}
+    .profile-card{padding:21px;border:1px solid var(--line);border-radius:18px;background:linear-gradient(145deg,rgba(16,36,59,.96),rgba(13,31,52,.94));box-shadow:0 12px 30px rgba(0,0,0,.09)}
+    .profile-card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+    .profile-card-head h2{margin:0;font-size:14px;font-weight:850;letter-spacing:-.015em}
+    .profile-card-head p{margin:5px 0 0;color:var(--muted2);font-size:11px;line-height:1.5}
+    .profile-card-head svg{width:18px;height:18px;color:var(--mint)}
+    .profile-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+    .profile-field{display:grid;gap:7px;min-width:0}
+    .profile-field.full{grid-column:1/-1}
+    .profile-field label{color:#aebed0;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+    .profile-field input,.profile-field select{width:100%;height:44px;padding:0 12px;border:1px solid rgba(180,207,237,.16);border-radius:11px;outline:none;background:#0b1c30;color:#edf6ff;font:inherit;font-size:12px;transition:.18s}
+    .profile-field input::placeholder{color:#63778f}
+    .profile-field input:focus,.profile-field select:focus{border-color:rgba(105,240,192,.6);box-shadow:0 0 0 3px rgba(105,240,192,.08)}
+    .profile-field input[readonly]{color:#94a8bd;background:#0a192a;cursor:not-allowed}
+    .field-hint{color:#7488a0;font-size:10px;line-height:1.5}
+    .profile-form-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px;padding-top:17px;border-top:1px solid var(--line)}
+    .profile-reset-btn{border-color:var(--line);background:rgba(255,255,255,.035);color:#c0cfdf}
+    .profile-side-stack{display:grid;gap:14px}
+    .account-list{display:grid;gap:0}
+    .account-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+    .account-row:first-child{padding-top:0}.account-row:last-child{padding-bottom:0;border-bottom:0}
+    .account-row span{color:var(--muted2);font-size:11px}.account-row strong{max-width:60%;color:#e4edf7;font-size:11px;text-align:right;overflow-wrap:anywhere}
+    .profile-link-list{display:grid;gap:8px}
+    .profile-link{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 12px;border:1px solid var(--line);border-radius:11px;background:rgba(255,255,255,.025);color:#d9e7f4;font-size:11px;font-weight:750;transition:.18s}
+    .profile-link:hover{border-color:rgba(105,240,192,.35);background:rgba(105,240,192,.05)}
+    .profile-link span:last-child{color:var(--mint);font-size:15px}
+    .profile-note{display:flex;align-items:flex-start;gap:10px;padding:13px;border:1px solid rgba(102,184,255,.17);border-radius:13px;background:rgba(102,184,255,.055);color:#9fb8d0;font-size:10px;line-height:1.65}
+    .profile-note svg{width:16px;height:16px;flex:0 0 auto;color:var(--blue);margin-top:1px}
+    @media(max-width:850px){.profile-grid{grid-template-columns:1fr}.profile-side-stack{grid-template-columns:1fr 1fr}}
+    @media(max-width:600px){.profile-intro{align-items:flex-start;margin-bottom:17px}.profile-hero{padding:17px;gap:13px;align-items:flex-start}.profile-avatar{width:61px;height:61px;flex-basis:61px;border-radius:19px;font-size:21px}.profile-hero-copy h2{font-size:17px}.profile-hero-side{margin-left:0}.profile-edit-btn{padding:0 11px;min-height:38px}.profile-grid{gap:12px;margin-top:12px}.profile-card{padding:16px}.profile-form-grid{grid-template-columns:1fr;gap:12px}.profile-field.full{grid-column:auto}.profile-side-stack{grid-template-columns:1fr}.profile-form-actions button{flex:1}}
+    @media(max-width:390px){.profile-hero{flex-wrap:wrap}.profile-hero-side{width:100%;margin-left:74px}.profile-edit-btn{width:100%}}
+
+  </style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <button class="icon-btn menu-toggle" id="menuToggle" aria-label="Open navigation" aria-expanded="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
+    <a class="brand" href="dashboard.html" aria-label="Earn Captcha dashboard">
+      <img class="brand-logo" src="earn-captcha-logo.png" alt="Earn Captcha — Solve Captcha, Earn Money">
+    </a>
+    <div class="top-spacer"></div>
+    <nav class="top-links" aria-label="Quick navigation"><a href="dashboard.html">Dashboard</a><a href="earn.html">Earn</a><a href="premium.html">Premium</a></nav>
+    <div class="top-actions">
+      <div class="notify-wrap">
+        <button class="icon-btn" id="messageBtn" aria-label="Messages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5Z"/></svg><span class="count">1</span></button>
+        <div class="notice-pop" id="messagePop"><strong>No new messages</strong><p>Your support messages and account updates will appear here.</p></div>
+      </div>
+      <div class="notify-wrap">
+        <button class="icon-btn" id="bellBtn" aria-label="Notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></button>
+        <div class="notice-pop" id="bellPop"><strong>You're all caught up</strong><p>Important earning and account notifications will show here.</p></div>
+      </div>
+    </div>
+  </header>
+  <div class="layout">
+    <aside class="sidebar" id="sidebar" aria-label="Dashboard sidebar">
+      <a class="sidebar-brand" href="dashboard.html" aria-label="Earn Captcha dashboard"><img src="earn-captcha-logo.png" alt="Earn Captcha"></a>
+      <div class="side-label">Workspace</div>
+      <nav class="side-nav" aria-label="Dashboard navigation">
+        <a class="nav-item" href="dashboard.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/></svg>Dashboard</a>
+        <a class="nav-item" href="earn.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m13 2-3 8H5l6 12 3-8h5L13 2Z"/></svg>Earn</a>
+        <a class="nav-item" href="premium.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z"/></svg>Premium</a>
+        <a class="nav-item" href="#community" data-nav="Community"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5a7.5 7.5 0 0 1-8 7.5 8 8 0 0 1-3.5-.8L4 20l1.3-4A7 7 0 0 1 4 12.5 7.5 7.5 0 0 1 12 5a7.5 7.5 0 0 1 8 6.5Z"/></svg>Community</a>
+        <a class="nav-item" href="#send-money" data-nav="Send Money"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4 20-7Z"/><path d="M22 2 11 13"/></svg>Send Money</a>
+        <a class="nav-item" href="referral.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg>Referral</a>
+        <a class="nav-item" href="withdrawal.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></svg>Withdrawal</a>
+        <a class="nav-item active" href="profile.html" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>My Profile</a>
+      </nav>
+      <div class="side-label" style="margin-top:18px">Support</div>
+      <nav class="side-nav">
+        <a class="nav-item" href="#contact" data-nav="Contact Us"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5Z"/></svg>Contact Us</a>
+        <a class="nav-item" href="#help" data-nav="Help Center"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.5 2.5 0 1 1 4.4 1.6c-1.2 1.1-2 1.4-2 3M12 17.5h.01"/></svg>Help Center</a>
+      </nav>
+      <div class="side-bottom">
+        <div class="help-card"><strong>Need a hand?</strong><p>Visit our help center for account and earning guidance.</p><a class="help-link" href="#help">Get support <span aria-hidden="true">→</span></a></div>
+        <a class="nav-item signout" href="login.html" id="signOut"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 17l5-5-5-5M15 12H3M21 4v16"/></svg>Sign out</a>
+      </div>
+    </aside>
+    <div class="overlay" id="overlay"></div>
+    <main class="main" id="profile">
+      <div class="content">
+        <section class="profile-intro">
+          <div>
+            <span class="welcome-kicker"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Account settings</span>
+            <h1>My Profile</h1>
+            <p class="welcome-copy">Manage your personal information and account details.</p>
+          </div>
+          <div class="date-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg><span id="todayDate">Today</span></div>
+        </section>
+
+        <section class="profile-hero" aria-label="Profile summary">
+          <div class="profile-avatar" id="profileAvatar">EC</div>
+          <div class="profile-hero-copy">
+            <h2 id="profileDisplayName">Earn Captcha Member</h2>
+            <p id="profileDisplayUsername">@earncaptcha_user</p>
+            <div class="profile-tags"><span class="profile-tag"><span aria-hidden="true">●</span> Member profile</span><span class="profile-tag neutral">Personal account</span></div>
+          </div>
+          <div class="profile-hero-side"><button class="profile-edit-btn" type="button" id="editProfileBtn">Edit profile</button></div>
+        </section>
+
+        <div class="profile-grid">
+          <section class="profile-card" aria-labelledby="personalInfoTitle">
+            <div class="profile-card-head">
+              <div><h2 id="personalInfoTitle">Personal Information</h2><p>Update the details shown on your account profile.</p></div>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>
+            </div>
+            <form id="profileForm">
+              <div class="profile-form-grid">
+                <div class="profile-field"><label for="fullName">Full name</label><input id="fullName" name="fullName" type="text" placeholder="Enter your full name" maxlength="70" autocomplete="name"></div>
+                <div class="profile-field"><label for="username">Username</label><input id="username" name="username" type="text" value="earncaptcha_user" readonly><span class="field-hint">Your username is used to identify your account.</span></div>
+                <div class="profile-field"><label for="email">Email address</label><input id="email" name="email" type="email" placeholder="Enter your email address" autocomplete="email"></div>
+                <div class="profile-field"><label for="phone">Phone number</label><input id="phone" name="phone" type="tel" placeholder="Enter your phone number" maxlength="24" autocomplete="tel"></div>
+                <div class="profile-field full"><label for="country">Country / region</label><select id="country" name="country"><option value="Pakistan">Pakistan</option><option value="India">India</option><option value="Bangladesh">Bangladesh</option><option value="Other">Other</option></select></div>
+              </div>
+              <div class="profile-form-actions"><button class="profile-save-btn" type="submit">Save changes</button><button class="profile-reset-btn" type="reset" id="resetProfileBtn">Reset</button></div>
+            </form>
+          </section>
+
+          <div class="profile-side-stack">
+            <section class="profile-card" aria-labelledby="accountOverviewTitle">
+              <div class="profile-card-head"><div><h2 id="accountOverviewTitle">Account Overview</h2><p>Your Earn Captcha account summary.</p></div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h5"/></svg></div>
+              <div class="account-list">
+                <div class="account-row"><span>Account username</span><strong id="overviewUsername">earncaptcha_user</strong></div>
+                <div class="account-row"><span>Email address</span><strong id="overviewEmail">Not added</strong></div>
+                <div class="account-row"><span>Phone number</span><strong id="overviewPhone">Not added</strong></div>
+                <div class="account-row"><span>Country / region</span><strong id="overviewCountry">Pakistan</strong></div>
+                <div class="account-row"><span>Account type</span><strong>Member</strong></div>
+              </div>
+            </section>
+
+            <section class="profile-card" aria-labelledby="profileShortcutsTitle">
+              <div class="profile-card-head"><div><h2 id="profileShortcutsTitle">Account Shortcuts</h2><p>Quick access to your account sections.</p></div></div>
+              <div class="profile-link-list">
+                <a class="profile-link" href="referral.html"><span>Referral program</span><span>›</span></a>
+                <a class="profile-link" href="premium.html"><span>Premium packages</span><span>›</span></a>
+                <a class="profile-link" href="withdrawal.html"><span>Withdrawal settings</span><span>›</span></a>
+                <a class="profile-link" href="dashboard.html"><span>Back to dashboard</span><span>›</span></a>
+              </div>
+            </section>
+
+            <div class="profile-note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span>Profile changes are saved to your Firebase account and sync when you sign in on another device.</span></div>
+          </div>
+        </div>
+        <p class="footer-note">Earn Captcha · My Profile</p>
+      </div>
+    </main>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+  const sidebar=document.getElementById('sidebar');
+  const overlay=document.getElementById('overlay');
+  const menuToggle=document.getElementById('menuToggle');
+  function closeMenu(){sidebar.classList.remove('open');overlay.classList.remove('show');menuToggle.setAttribute('aria-expanded','false');menuToggle.setAttribute('aria-label','Open navigation');}
+  function openMenu(){sidebar.classList.add('open');overlay.classList.add('show');menuToggle.setAttribute('aria-expanded','true');menuToggle.setAttribute('aria-label','Close navigation');}
+  menuToggle.addEventListener('click',()=>{sidebar.classList.contains('open')?closeMenu():openMenu();});
+  overlay.addEventListener('click',closeMenu);
+  window.addEventListener('keydown',e=>{if(e.key==='Escape'){closeMenu();document.querySelectorAll('.notice-pop').forEach(p=>p.classList.remove('show'));}});
+  const today=document.getElementById('todayDate');
+  today.textContent=new Intl.DateTimeFormat('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'}).format(new Date());
+  function setupPop(buttonId,popId){const b=document.getElementById(buttonId),p=document.getElementById(popId);b.addEventListener('click',()=>{document.querySelectorAll('.notice-pop').forEach(x=>{if(x!==p)x.classList.remove('show')});p.classList.toggle('show')});document.addEventListener('click',e=>{if(!b.contains(e.target)&&!p.contains(e.target))p.classList.remove('show')});}
+  setupPop('messageBtn','messagePop');setupPop('bellBtn','bellPop');
+  let toastTimer;function showToast(message){const el=document.getElementById('toast');el.textContent=message;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),3200);}
+  document.querySelectorAll('[data-toast]').forEach(el=>el.addEventListener('click',e=>{e.preventDefault();showToast(el.dataset.toast);closeMenu();}));
+  document.querySelectorAll('.nav-item[data-nav],.top-links a[data-nav]').forEach(el=>el.addEventListener('click',e=>{e.preventDefault();const label=el.dataset.nav;document.querySelectorAll('.nav-item[data-nav]').forEach(n=>n.classList.toggle('active',n.dataset.nav===label));showToast(label==='Dashboard'?'You are viewing your dashboard.':label+' section is ready for integration.');closeMenu();}));
+  document.getElementById('signOut').addEventListener('click',e=>{e.preventDefault();showToast('Connect Firebase Authentication to enable sign out.');});
+</script>
+
+<script>
+(() => {
+  const KEY = 'earnCaptchaProfilePreview';
+  const form = document.getElementById('profileForm');
+  if (!form) return;
+  const fields = ['fullName','email','phone','country'];
+  const defaults = {fullName:'', email:'', phone:'', country:'Pakistan'};
+  const load = () => {
+    try { return {...defaults, ...(JSON.parse(localStorage.getItem(KEY) || '{}'))}; }
+    catch (_) { return {...defaults}; }
+  };
+  const setText = (id, value, fallback) => { const el=document.getElementById(id); if(el) el.textContent=value || fallback; };
+  const updateSummary = data => {
+    const name = data.fullName.trim() || 'Earn Captcha Member';
+    setText('profileDisplayName', name, 'Earn Captcha Member');
+    setText('profileDisplayUsername', '@earncaptcha_user', '@earncaptcha_user');
+    setText('profileAvatar', name.split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0].toUpperCase()).join('') || 'EC', 'EC');
+    setText('overviewEmail', data.email, 'Not added');
+    setText('overviewPhone', data.phone, 'Not added');
+    setText('overviewCountry', data.country, 'Not added');
+  };
+  const put = data => fields.forEach(id => { const el=document.getElementById(id); if(el) el.value=data[id] || (id==='country'?'Pakistan':''); });
+  let current = load();
+  put(current); updateSummary(current);
+  document.getElementById('editProfileBtn')?.addEventListener('click', () => {
+    document.getElementById('fullName')?.focus({preventScroll:true});
+    document.getElementById('profileForm')?.scrollIntoView({behavior:'smooth',block:'center'});
+  });
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const data = Object.fromEntries(fields.map(id => [id, document.getElementById(id).value.trim()]));
+    if (data.email && !document.getElementById('email').checkValidity()) { document.getElementById('email').reportValidity(); return; }
+    try { localStorage.setItem(KEY, JSON.stringify(data)); }
+    catch (_) { /* The form still previews in this page if storage is unavailable. */ }
+    current = data; updateSummary(data);
+    const toast = document.getElementById('toast');
+    if (toast) { toast.textContent='Profile details saved in this browser.'; toast.classList.add('show'); setTimeout(()=>toast.classList.remove('show'),3000); }
+  });
+  form.addEventListener('reset', () => setTimeout(() => { current=load(); updateSummary(current); }, 0));
+})();
+</script>
+
+
+<script type="module" src="./firebase-page.js"></script>
+</body>
+</html>

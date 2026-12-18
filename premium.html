@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#081526">
+  <meta name="description" content="Earn Captcha premium package options">
+  <title>Earn Captcha — Premium Packages</title>
+  <style>
+    :root{
+      --bg:#081526;--bg2:#0b1b30;--panel:#10243b;--panel2:#132a44;
+      --line:rgba(180,207,237,.13);--ink:#f4f8ff;--muted:#9aabc1;--muted2:#71839b;
+      --mint:#69f0c0;--mint2:#37d9ad;--blue:#66b8ff;--violet:#9a7bff;
+      --shadow:0 22px 60px rgba(0,0,0,.22);--radius:20px;--side:258px;
+    }
+    *{box-sizing:border-box}
+    html{scroll-behavior:smooth}
+    body{margin:0;min-height:100vh;color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+      background:radial-gradient(850px 520px at 88% 0%,rgba(55,217,173,.12),transparent 64%),radial-gradient(740px 520px at 2% 55%,rgba(102,184,255,.10),transparent 68%),var(--bg)}
+    button,a{font:inherit;-webkit-tap-highlight-color:transparent}a{color:inherit;text-decoration:none}button{cursor:pointer}
+    .topbar{height:76px;position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:22px;padding:0 30px;background:rgba(8,21,38,.88);backdrop-filter:blur(18px);border-bottom:1px solid var(--line)}
+    .icon-btn{width:42px;height:42px;display:grid;place-items:center;border:1px solid var(--line);border-radius:13px;background:rgba(255,255,255,.035);color:#dce9f6;transition:.2s}
+    .icon-btn:hover{border-color:rgba(105,240,192,.42);color:var(--mint);background:rgba(105,240,192,.07)}
+    .icon-btn svg{width:19px;height:19px}.menu-toggle{display:grid}
+    .brand{display:flex;align-items:center;min-width:0;width:142px;height:62px;flex:0 0 auto}.brand img{display:block;width:100%;height:100%;object-fit:contain;object-position:left center}
+    .top-spacer{flex:1}.top-links{display:flex;align-items:center;gap:28px;color:#bdcadd;font-size:13px;font-weight:650}.top-links a:hover,.top-links a.active{color:var(--mint)}
+    .top-actions{display:flex;align-items:center;gap:9px}.layout{min-height:calc(100vh - 76px)}
+    .sidebar{position:fixed;z-index:50;top:76px;bottom:0;left:0;width:var(--side);padding:18px 15px 25px;border-right:1px solid var(--line);background:rgba(9,24,42,.98);display:flex;flex-direction:column;overflow-y:auto;transform:translateX(-105%);box-shadow:20px 0 55px rgba(0,0,0,.35);transition:transform .25s ease}
+    .sidebar.open{transform:translateX(0)}.sidebar-brand{display:flex;justify-content:center;padding:2px 8px 18px;margin-bottom:6px;border-bottom:1px solid var(--line)}.sidebar-brand img{width:min(190px,100%);height:82px;object-fit:contain}
+    .side-label{padding:7px 12px 12px;color:#6f849e;font-size:10px;font-weight:800;letter-spacing:.15em;text-transform:uppercase}.side-nav{display:grid;gap:5px}
+    .nav-item{height:45px;display:flex;align-items:center;gap:12px;padding:0 13px;border:1px solid transparent;border-radius:12px;color:#b4c3d5;background:transparent;font-size:13px;font-weight:650;transition:.18s}
+    .nav-item svg{width:18px;height:18px;flex:0 0 auto;color:#8da2bb}.nav-item:hover{background:rgba(255,255,255,.045);color:white}
+    .nav-item.active{color:#06251c;background:linear-gradient(115deg,#8dffd0,#42dfb5);box-shadow:0 8px 22px rgba(55,217,173,.16)}.nav-item.active svg{color:#06251c}
+    .side-bottom{margin-top:auto;padding-top:25px}.help-card{padding:15px;border:1px solid rgba(105,240,192,.16);border-radius:15px;background:linear-gradient(145deg,rgba(105,240,192,.09),rgba(102,184,255,.04))}
+    .help-card strong{font-size:12px}.help-card p{margin:6px 0 12px;color:var(--muted);font-size:11px;line-height:1.6}.help-link{color:var(--mint);font-size:11px;font-weight:800}.signout{margin-top:14px;color:#ff9a9a}
+    .overlay{position:fixed;inset:76px 0 0;background:rgba(0,0,0,.55);z-index:40;opacity:0;visibility:hidden;transition:.2s}.overlay.show{opacity:1;visibility:visible}
+    .main{padding:35px clamp(20px,4vw,56px) 58px}.content{width:min(1160px,100%);margin:0 auto}
+    .heading-row{display:flex;justify-content:space-between;align-items:flex-start;gap:22px;margin-bottom:25px}
+    .title-kicker{display:inline-flex;align-items:center;gap:9px;color:var(--mint);font-size:11px;font-weight:850;letter-spacing:.12em;text-transform:uppercase}
+    .title-kicker svg{width:19px;height:19px}.heading-row h1{margin:10px 0 5px;font-size:clamp(26px,3vw,35px);line-height:1.12;letter-spacing:-.05em}
+    .subtitle{margin:0;color:#b3c3d7;font-size:15px}.subnote{margin:7px 0 0;color:#7f93ac;font-size:11px;line-height:1.6}
+    .heading-actions{display:flex;align-items:center;gap:11px;flex:0 0 auto}
+    .balance-card{min-width:142px;padding:10px 14px;border:1px solid var(--line);border-radius:15px;background:linear-gradient(145deg,rgba(19,42,68,.95),rgba(14,34,57,.9));text-align:right}
+    .balance-card span{display:block;color:#91a5bd;font-size:9px;font-weight:850;letter-spacing:.08em;text-transform:uppercase}.balance-card strong{display:block;margin-top:3px;color:var(--mint);font-size:20px;letter-spacing:-.04em}
+    .gradient-btn{min-height:44px;padding:0 18px;border:0;border-radius:12px;color:#06251c;font-size:12px;font-weight:850;background:linear-gradient(105deg,#8dffd0,#42dfb5);box-shadow:0 10px 25px rgba(55,217,173,.16);transition:transform .18s,filter .18s}
+    .gradient-btn:hover{transform:translateY(-2px);filter:brightness(1.06)}.gradient-btn svg{width:15px;height:15px;vertical-align:-3px;margin-right:6px}
+    .packages{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
+    .package{position:relative;display:flex;flex-direction:column;min-height:286px;padding:21px 21px 19px;border:1px solid var(--line);border-radius:19px;background:linear-gradient(145deg,rgba(19,42,68,.97),rgba(14,34,57,.94));box-shadow:0 13px 32px rgba(0,0,0,.12);overflow:hidden;transition:transform .2s,border-color .2s,box-shadow .2s}
+    .package:before{content:"";position:absolute;width:150px;height:150px;right:-65px;top:-80px;border-radius:50%;background:var(--mint);opacity:.09;filter:blur(15px);pointer-events:none}
+    .package:hover{transform:translateY(-3px);border-color:rgba(105,240,192,.35);box-shadow:0 18px 40px rgba(0,0,0,.18)}
+    .package-top{display:flex;align-items:center;justify-content:space-between;gap:12px}.package-label{color:#a9bad0;font-size:11px;font-weight:850;letter-spacing:.07em;text-transform:uppercase}
+    .package-tag{padding:5px 8px;border:1px solid rgba(105,240,192,.18);border-radius:999px;background:rgba(105,240,192,.07);color:#a9ffde;font-size:9px;font-weight:800}
+    .price{margin:12px 0 16px;font-size:clamp(34px,3.2vw,43px);font-weight:900;letter-spacing:-.06em;line-height:1;color:var(--mint)}
+    .features{display:grid;gap:11px;margin:0 0 20px;padding:0;list-style:none;color:#c4d0df;font-size:12px;line-height:1.4}
+    .features li{display:flex;align-items:flex-start;gap:9px}.check{width:16px;height:16px;flex:0 0 auto;color:var(--mint);font-weight:900}
+    .select-btn{margin-top:auto;width:100%;min-height:42px;border:1px solid rgba(105,240,192,.16);border-radius:11px;color:#06251c;font-size:12px;font-weight:850;background:linear-gradient(105deg,#8dffd0,#42dfb5);transition:transform .18s,filter .18s}
+    .select-btn:hover{transform:translateY(-1px);filter:brightness(1.06)}
+    .disclaimer{margin:20px 0 0;padding:14px 16px;border:1px solid rgba(105,240,192,.14);border-radius:14px;background:rgba(105,240,192,.045);color:#8fa5bd;font-size:11px;line-height:1.65}
+    .toast{position:fixed;z-index:80;left:50%;bottom:25px;transform:translate(-50%,16px);padding:12px 17px;border:1px solid rgba(105,240,192,.2);border-radius:13px;background:#10243b;color:#eaf8f3;box-shadow:var(--shadow);font-size:12px;line-height:1.5;max-width:min(92vw,480px);opacity:0;visibility:hidden;transition:.2s;text-align:center}.toast.show{opacity:1;visibility:visible;transform:translate(-50%,0)}
+    @media(max-width:900px){.packages{grid-template-columns:repeat(2,minmax(0,1fr))}.heading-row{align-items:flex-start}}
+    @media(max-width:600px){.topbar{height:66px;padding:0 14px;gap:12px}.brand{width:120px;height:54px}.top-links{display:none}.top-actions{margin-left:auto}.icon-btn{width:38px;height:38px}.sidebar{top:66px}.overlay{inset:66px 0 0}.main{padding:25px 15px 42px}.heading-row{display:block}.heading-actions{margin-top:17px;justify-content:flex-start}.balance-card{flex:1}.packages{grid-template-columns:1fr;gap:12px}.package{min-height:0;padding:19px}.price{font-size:39px}.title-kicker{font-size:10px}.subtitle{font-size:13px}}
+    @media(min-width:601px) and (max-width:900px){.package{min-height:280px}}
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <button class="icon-btn menu-toggle" id="menuToggle" aria-label="Open navigation" aria-expanded="false" aria-controls="sidebar">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
+    <a class="brand" href="dashboard.html" aria-label="Earn Captcha dashboard"><img src="earn-captcha-logo.png" alt="Earn Captcha"></a>
+    <div class="top-spacer"></div>
+    <nav class="top-links" aria-label="Quick navigation"><a href="dashboard.html">Dashboard</a><a href="earn.html">Earn</a><a class="active" href="premium.html" aria-current="page">Premium</a></nav>
+    <div class="top-actions"><a class="icon-btn" href="dashboard.html" aria-label="Back to dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></a></div>
+  </header>
+  <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+    <a class="sidebar-brand" href="dashboard.html"><img src="earn-captcha-logo.png" alt="Earn Captcha"></a>
+    <div class="side-label">Main Menu</div>
+    <nav class="side-nav">
+      <a class="nav-item" href="dashboard.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/></svg>Dashboard</a>
+      <a class="nav-item" href="earn.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m13 2-3 8H5l6 12 3-8h5L13 2Z"/></svg>Earn</a>
+      <a class="nav-item active" href="premium.html" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z"/></svg>Premium Packages</a>
+    </nav>
+    <div class="side-bottom">
+      <div class="help-card"><strong>Need a hand?</strong><p>Premium package details and payment activation will appear here once configured.</p><a class="help-link" href="dashboard.html">Back to dashboard →</a></div>
+    </div>
+  </aside>
+  <div class="overlay" id="overlay"></div>
+  <main class="main">
+    <div class="content">
+      <section class="heading-row">
+        <div>
+          <span class="title-kicker"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z"/></svg>Premium Membership</span>
+          <h1>Premium Packages</h1>
+          <p class="subtitle">More opportunities. Choose the package that suits you.</p>
+          <p class="subnote">Select a package to continue to the deposit and payment-proof review steps.</p>
+        </div>
+        <div class="heading-actions">
+          <div class="balance-card"><span>Displayed Balance</span><strong>$0.000</strong></div>
+          <button class="gradient-btn" id="depositNow" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="15" rx="2"/><path d="M3 9h18M16 15h2"/></svg>Deposit Now</button>
+        </div>
+      </section>
+      <section class="packages" aria-label="Premium packages">
+        <article class="package"><div class="package-top"><span class="package-label">$3 Package</span><span class="package-tag">Starter</span></div><div class="price">$3</div><ul class="features"><li><span class="check">✓</span><span>$0.01 per captcha</span></li><li><span class="check">✓</span><span>100 captchas / day</span></li><li><span class="check">✓</span><span>Valid 30 days</span></li><li><span class="check">✓</span><span>Ref bonus 5% / 0.5%</span></li></ul><button class="select-btn" type="button" data-package="$3">Select $3 Package</button></article>
+        <article class="package"><div class="package-top"><span class="package-label">$10 Package</span><span class="package-tag">Basic</span></div><div class="price">$10</div><ul class="features"><li><span class="check">✓</span><span>$0.01 per captcha</span></li><li><span class="check">✓</span><span>200 captchas / day</span></li><li><span class="check">✓</span><span>Valid 30 days</span></li><li><span class="check">✓</span><span>Ref bonus 5% / 0.5%</span></li></ul><button class="select-btn" type="button" data-package="$10">Select $10 Package</button></article>
+        <article class="package"><div class="package-top"><span class="package-label">$20 Package</span><span class="package-tag">Basic Plus</span></div><div class="price">$20</div><ul class="features"><li><span class="check">✓</span><span>$0.01 per captcha</span></li><li><span class="check">✓</span><span>900 captchas / day</span></li><li><span class="check">✓</span><span>Valid 30 days</span></li><li><span class="check">✓</span><span>Ref bonus 5% / 0.5%</span></li></ul><button class="select-btn" type="button" data-package="$20">Select $20 Package</button></article>
+        <article class="package"><div class="package-top"><span class="package-label">$40 Package</span><span class="package-tag">Standard</span></div><div class="price">$40</div><ul class="features"><li><span class="check">✓</span><span>$0.02 per captcha</span></li><li><span class="check">✓</span><span>900 captchas / day</span></li><li><span class="check">✓</span><span>Valid 30 days</span></li><li><span class="check">✓</span><span>Ref bonus 5% / 0.5%</span></li></ul><button class="select-btn" type="button" data-package="$40">Select $40 Package</button></article>
+        <article class="package"><div class="package-top"><span class="package-label">$80 Package</span><span class="package-tag">Standard Plus</span></div><div class="price">$80</div><ul class="features"><li><span class="check">✓</span><span>$0.04 per captcha</span></li><li><span class="check">✓</span><span>900 captchas / day</span></li><li><span class="check">✓</span><span>Valid 30 days</span></li><li><span class="check">✓</span><span>Ref bonus 5% / 0.5%</span></li></ul><button class="select-btn" type="button" data-package="$80">Select $80 Package</button></article>
+        <article class="package"><div class="package-top"><span class="package-label">$160 Package</span><span class="package-tag">Pro</span></div><div class="price">$160</div><ul class="features"><li><span class="check">✓</span><span>$0.08 per captcha</span></li><li><span class="check">✓</span><span>900 captchas / day</span></li><li><span class="check">✓</span><span>Valid 30 days</span></li><li><span class="check">✓</span><span>Ref bonus 5% / 0.5%</span></li></ul><button class="select-btn" type="button" data-package="$160">Select $160 Package</button></article>
+        <article class="package"><div class="package-top"><span class="package-label">$320 Package</span><span class="package-tag">Pro Plus</span></div><div class="price">$320</div><ul class="features"><li><span class="check">✓</span><span>$0.2 per captcha</span></li><li><span class="check">✓</span><span>300 captchas / day</span></li><li><span class="check">✓</span><span>Valid 30 days</span></li><li><span class="check">✓</span><span>Ref bonus 5% / 0.5%</span></li></ul><button class="select-btn" type="button" data-package="$320">Select $320 Package</button></article>
+        <article class="package"><div class="package-top"><span class="package-label">$640 Package</span><span class="package-tag">Elite</span></div><div class="price">$640</div><ul class="features"><li><span class="check">✓</span><span>$0.4 per captcha</span></li><li><span class="check">✓</span><span>300 captchas / day</span></li><li><span class="check">✓</span><span>Valid 30 days</span></li><li><span class="check">✓</span><span>Ref bonus 5% / 0.5%</span></li></ul><button class="select-btn" type="button" data-package="$640">Select $640 Package</button></article>
+      </section>
+      <p class="disclaimer"><strong>Package note:</strong> Package activation happens only after the payment receipt has been checked and approved by an administrator.</p>
+    </div>
+  </main>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script>
+    const sidebar=document.getElementById('sidebar');
+    const overlay=document.getElementById('overlay');
+    const menuToggle=document.getElementById('menuToggle');
+    function closeMenu(){sidebar.classList.remove('open');overlay.classList.remove('show');menuToggle.setAttribute('aria-expanded','false');menuToggle.setAttribute('aria-label','Open navigation');}
+    function openMenu(){sidebar.classList.add('open');overlay.classList.add('show');menuToggle.setAttribute('aria-expanded','true');menuToggle.setAttribute('aria-label','Close navigation');}
+    menuToggle.addEventListener('click',()=>sidebar.classList.contains('open')?closeMenu():openMenu());
+    overlay.addEventListener('click',closeMenu);
+    window.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu();});
+    let toastTimer;
+    function showToast(message){const el=document.getElementById('toast');el.textContent=message;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),3600);}
+    document.getElementById('depositNow').addEventListener('click',()=>{window.location.href='deposit.html';});
+    document.querySelectorAll('[data-package]').forEach(button=>button.addEventListener('click',()=>{const amount=button.dataset.package.replace('$','');window.location.href='deposit.html?package='+encodeURIComponent(amount);}));
+  </script>
+
+<script type="module" src="./firebase-page.js"></script>
+</body>
+</html>

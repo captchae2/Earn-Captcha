@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#081526">
+  <meta name="description" content="Earn Captcha withdrawal request">
+  <title>Earn Captcha — Withdrawal</title>
+  <style>
+    :root{
+      --bg:#081526;--bg2:#0b1b30;--panel:#10243b;--panel2:#132a44;
+      --line:rgba(180,207,237,.13);--ink:#f4f8ff;--muted:#9aabc1;--muted2:#71839b;
+      --mint:#69f0c0;--mint2:#37d9ad;--blue:#66b8ff;--violet:#9a7bff;
+      --shadow:0 22px 60px rgba(0,0,0,.22);--radius:20px;--side:258px;
+    }
+    *{box-sizing:border-box}
+    html{scroll-behavior:smooth}
+    body{margin:0;min-height:100vh;color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+      background:radial-gradient(850px 520px at 88% 0%,rgba(55,217,173,.12),transparent 64%),radial-gradient(740px 520px at 2% 55%,rgba(102,184,255,.10),transparent 68%),var(--bg);}
+    button,a{font:inherit;-webkit-tap-highlight-color:transparent}a{color:inherit;text-decoration:none}button{cursor:pointer}
+    .app{min-height:100vh}
+    .topbar{height:76px;position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:22px;padding:0 30px;
+      background:rgba(8,21,38,.88);backdrop-filter:blur(18px);border-bottom:1px solid var(--line)}
+    .icon-btn{width:42px;height:42px;display:grid;place-items:center;border:1px solid var(--line);border-radius:13px;background:rgba(255,255,255,.035);color:#dce9f6;transition:.2s}
+    .icon-btn:hover{border-color:rgba(105,240,192,.42);color:var(--mint);background:rgba(105,240,192,.07)}
+    .icon-btn svg{width:19px;height:19px}
+    .menu-toggle{display:grid}
+    .brand{display:flex;align-items:center;min-width:0;width:142px;height:62px;flex:0 0 auto}
+    .brand-logo{display:block;width:100%;height:100%;object-fit:contain;object-position:left center}
+    .sidebar-brand{display:flex;align-items:center;justify-content:center;padding:2px 8px 18px;margin-bottom:6px;border-bottom:1px solid var(--line)}
+    .sidebar-brand img{display:block;width:min(190px,100%);height:82px;object-fit:contain}
+    .top-spacer{flex:1}
+    .top-links{display:flex;align-items:center;gap:28px;color:#bdcadd;font-size:13px;font-weight:650}
+    .top-links a:hover{color:var(--mint)}
+    .top-actions{display:flex;align-items:center;gap:9px}
+    .notify-wrap{position:relative}
+    .count{position:absolute;right:1px;top:0;min-width:16px;height:16px;padding:0 4px;border-radius:99px;display:grid;place-items:center;background:var(--mint);color:#06251c;font-size:9px;font-weight:900;border:2px solid var(--bg)}
+    .notice-pop{position:absolute;right:0;top:52px;width:270px;padding:15px;border:1px solid var(--line);border-radius:15px;background:#10243b;box-shadow:var(--shadow);display:none}
+    .notice-pop.show{display:block}.notice-pop strong{font-size:13px}.notice-pop p{margin:7px 0 0;color:var(--muted);font-size:12px;line-height:1.6}
+    .layout{display:flex;min-height:calc(100vh - 76px)}
+    .sidebar{position:fixed;z-index:50;top:76px;bottom:0;left:0;width:var(--side);padding:18px 15px 25px;border-right:1px solid var(--line);background:rgba(9,24,42,.98);display:flex;flex-direction:column;overflow-y:auto;transform:translateX(-105%);box-shadow:20px 0 55px rgba(0,0,0,.35);transition:transform .25s ease}
+    .sidebar.open{transform:translateX(0)}
+    .side-label{padding:7px 12px 12px;color:#6f849e;font-size:10px;font-weight:800;letter-spacing:.15em;text-transform:uppercase}
+    .side-nav{display:grid;gap:5px}
+    .nav-item{height:45px;display:flex;align-items:center;gap:12px;padding:0 13px;border:1px solid transparent;border-radius:12px;color:#b4c3d5;background:transparent;font-size:13px;font-weight:650;transition:.18s}
+    .nav-item svg{width:18px;height:18px;flex:0 0 auto;color:#8da2bb}
+    .nav-item:hover{background:rgba(255,255,255,.045);color:white}
+    .nav-item.active{color:#06251c;background:linear-gradient(115deg,#8dffd0,#42dfb5);box-shadow:0 8px 22px rgba(55,217,173,.16)}
+    .nav-item.active svg{color:#06251c}
+    .side-bottom{margin-top:auto;padding-top:25px}
+    .help-card{padding:15px;border:1px solid rgba(105,240,192,.16);border-radius:15px;background:linear-gradient(145deg,rgba(105,240,192,.09),rgba(102,184,255,.04))}
+    .help-card strong{font-size:12px}.help-card p{margin:6px 0 12px;color:var(--muted);font-size:11px;line-height:1.6}
+    .help-link{display:inline-flex;align-items:center;gap:7px;color:var(--mint);font-size:11px;font-weight:800}
+    .signout{margin-top:14px;color:#ff9a9a}
+    .signout svg{color:#ff8585}
+    .main{flex:1;min-width:0;padding:35px clamp(22px,4vw,56px) 55px}
+    .content{width:min(1160px,100%);margin:0 auto}
+    .welcome-row{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin-bottom:29px}
+    .welcome-kicker{display:inline-flex;align-items:center;gap:8px;padding:6px 11px;border:1px solid rgba(105,240,192,.18);border-radius:999px;background:rgba(105,240,192,.07);color:#b8ffe6;font-size:10px;font-weight:850;letter-spacing:.09em;text-transform:uppercase}
+    .welcome-kicker svg{width:13px;height:13px;color:var(--mint)}
+    h1{margin:12px 0 4px;font-size:clamp(25px,3vw,34px);letter-spacing:-.055em;line-height:1.15}
+    h1 .user-name{background:linear-gradient(90deg,var(--mint),#80c9ff);background-clip:text;-webkit-background-clip:text;color:transparent}
+    .welcome-copy{margin:0;color:var(--muted);font-size:14px}
+    .date-pill{display:inline-flex;align-items:center;gap:8px;white-space:nowrap;padding:10px 13px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.025);color:#b6c5d8;font-size:11px;font-weight:650}
+    .date-pill svg{width:15px;height:15px;color:var(--mint)}
+    .stats-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}
+    .stat-card{position:relative;min-height:143px;padding:18px 17px 16px;border:1px solid var(--line);border-radius:18px;background:linear-gradient(145deg,rgba(19,42,68,.96),rgba(14,34,57,.93));box-shadow:0 12px 28px rgba(0,0,0,.10);overflow:hidden}
+    .stat-card:after{content:"";position:absolute;width:115px;height:115px;right:-50px;top:-55px;border-radius:50%;background:var(--glow);opacity:.12;filter:blur(8px)}
+    .stat-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+    .stat-icon{width:38px;height:38px;display:grid;place-items:center;border-radius:13px;color:white;background:var(--icon-bg);box-shadow:0 7px 18px color-mix(in srgb,var(--icon-bg) 25%,transparent)}
+    .stat-icon svg{width:19px;height:19px}
+    .stat-trend{font-size:10px;color:#7f94ab}
+    .stat-label{margin:14px 0 5px;color:#9eafc4;font-size:10px;font-weight:800;letter-spacing:.055em;text-transform:uppercase}
+    .stat-value{font-size:clamp(20px,2vw,25px);font-weight:850;letter-spacing:-.045em;color:#f5f8fd;line-height:1.15}
+    .stat-note{margin-top:7px;color:#71869f;font-size:10px}
+    .deposit-card{margin-top:20px;padding:23px 25px;border:1px solid var(--line);border-radius:19px;background:linear-gradient(110deg,rgba(17,39,64,.96),rgba(15,43,62,.86));box-shadow:0 14px 35px rgba(0,0,0,.10);display:flex;align-items:center;justify-content:space-between;gap:20px}
+    .deposit-title{margin:0;font-size:14px;font-weight:800;letter-spacing:-.015em}
+    .deposit-copy{margin:5px 0 12px;color:var(--muted);font-size:12px}
+    .deposit-value{font-size:29px;font-weight:900;letter-spacing:-.055em;color:var(--mint)}
+    .deposit-side{display:flex;align-items:center;gap:12px;color:#91a8bf;font-size:11px;text-align:right}
+    .deposit-side .ring{width:44px;height:44px;display:grid;place-items:center;border:1px solid rgba(105,240,192,.22);border-radius:50%;background:rgba(105,240,192,.07);color:var(--mint)}
+    .deposit-side svg{width:19px;height:19px}
+    .lower-grid{display:grid;grid-template-columns:1.25fr .75fr;gap:16px;margin-top:19px}
+    .panel{padding:20px;border:1px solid var(--line);border-radius:18px;background:rgba(16,36,59,.78)}
+    .panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:17px}
+    .panel-title{margin:0;font-size:14px;font-weight:800}
+    .panel-link{color:var(--mint);font-size:11px;font-weight:750}
+    .empty-state{display:flex;align-items:center;gap:13px;padding:15px 0 5px;color:var(--muted)}
+    .empty-icon{width:40px;height:40px;display:grid;place-items:center;border-radius:13px;background:rgba(102,184,255,.10);color:var(--blue)}
+    .empty-icon svg{width:19px;height:19px}.empty-state strong{display:block;color:#dce7f4;font-size:12px}.empty-state p{margin:4px 0 0;font-size:11px}
+    .quick-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+    .quick-btn{min-height:43px;display:flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--line);border-radius:11px;background:rgba(255,255,255,.025);color:#d8e5f2;font-size:11px;font-weight:750;transition:.2s}
+    .quick-btn svg{width:15px;height:15px;color:var(--mint)}.quick-btn:hover{border-color:rgba(105,240,192,.35);background:rgba(105,240,192,.06)}
+    .footer-note{margin:25px 0 0;color:#6f849b;font-size:10px;text-align:center}
+    .overlay{position:fixed;inset:0;z-index:40;background:rgba(1,8,17,.68);backdrop-filter:blur(4px);opacity:0;visibility:hidden;transition:.22s}
+    .overlay.show{opacity:1;visibility:visible}
+    .toast{position:fixed;right:22px;bottom:22px;z-index:60;max-width:min(340px,calc(100% - 44px));padding:13px 16px;border:1px solid rgba(105,240,192,.25);border-radius:13px;background:#102a40;color:#eafbf5;box-shadow:var(--shadow);font-size:12px;opacity:0;transform:translateY(10px);pointer-events:none;transition:.2s}
+    .toast.show{opacity:1;transform:translateY(0)}
+    @media(max-width:1180px){.stats-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.stat-card{min-height:135px}}
+    @media(max-width:760px){
+      .topbar{height:66px;padding:0 16px;gap:13px}.brand{width:120px;height:54px}.top-links{display:none}.topbar .menu-toggle{display:grid}.top-actions{gap:5px}.top-actions .icon-btn{width:38px;height:38px}
+      .layout{min-height:calc(100vh - 66px)}.sidebar{top:66px;width:min(285px,86vw);background:#0b1b30}
+      .main{padding:25px 16px 40px}.welcome-row{align-items:flex-start;margin-bottom:21px}.date-pill{display:none}.stats-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.stat-card{padding:15px 13px;min-height:132px;border-radius:16px}.stat-label{font-size:9px;margin-top:12px}.stat-value{font-size:22px}.stat-note{font-size:9px}
+      .deposit-card{margin-top:13px;padding:19px 17px;border-radius:16px}.deposit-value{font-size:26px}.deposit-side{display:none}.lower-grid{grid-template-columns:1fr;gap:12px;margin-top:13px}.panel{padding:17px}.footer-note{line-height:1.6}
+    }
+    @media(max-width:390px){.topbar{padding:0 11px;gap:9px}.brand{width:108px;height:49px}.top-actions .icon-btn{width:35px;height:35px}.stats-grid{gap:8px}.stat-card{padding:13px 11px}.stat-value{font-size:20px}.main{padding-inline:12px}}
+    @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important}}
+
+    /* Withdrawal page additions */
+    .withdrawal-intro{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;margin-bottom:24px}
+    .withdrawal-intro h1{margin:10px 0 6px}
+    .withdrawal-subtitle{margin:0;color:var(--muted);font-size:14px;line-height:1.65}
+    .withdrawal-layout{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(280px,.85fr);gap:17px;align-items:start}
+    .withdraw-field[hidden]{display:none!important}
+    .withdrawal-panel{padding:22px;border:1px solid var(--line);border-radius:19px;background:rgba(16,36,59,.82);box-shadow:0 18px 46px rgba(0,0,0,.13)}
+    .withdrawal-panel h2{margin:0 0 6px;font-size:15px;font-weight:850;letter-spacing:-.02em}
+    .panel-description{margin:0 0 19px;color:var(--muted);font-size:11px;line-height:1.6}
+    .balance-summary{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:17px;padding:17px 18px;border:1px solid rgba(105,240,192,.2);border-radius:16px;background:linear-gradient(115deg,rgba(105,240,192,.10),rgba(102,184,255,.055))}
+    .balance-summary .caption{display:block;color:var(--muted);font-size:11px;font-weight:750;letter-spacing:.06em;text-transform:uppercase}
+    .balance-summary .amount{display:block;margin-top:4px;color:var(--mint);font-size:27px;font-weight:950;letter-spacing:-.045em}
+    .balance-pill{padding:7px 10px;border:1px solid rgba(105,240,192,.18);border-radius:999px;color:#baffdf;background:rgba(105,240,192,.07);font-size:10px;font-weight:800;white-space:nowrap}
+    .withdraw-field{display:grid;gap:7px;margin:0 0 16px}
+    .withdraw-field label{color:#dce8f5;font-size:11px;font-weight:800}
+    .withdraw-field input,.withdraw-field select{width:100%;height:47px;padding:0 13px;border:1px solid rgba(180,207,237,.2);border-radius:12px;outline:none;background:#0b1c30;color:var(--ink);font:inherit;font-size:13px;transition:border-color .18s,box-shadow .18s}
+    .withdraw-field input::placeholder{color:#70849d}
+    .withdraw-field input:focus,.withdraw-field select:focus{border-color:rgba(105,240,192,.65);box-shadow:0 0 0 3px rgba(105,240,192,.08)}
+    .field-help{color:#8196ad;font-size:10px;line-height:1.5}
+    .method-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:7px 0 17px}
+    .method-choice{position:relative;display:block;cursor:pointer}
+    .method-choice input{position:absolute;opacity:0;pointer-events:none}
+    .method-tile{display:flex;min-height:76px;align-items:center;gap:9px;padding:11px;border:1px solid rgba(180,207,237,.15);border-radius:13px;background:rgba(255,255,255,.025);transition:.18s}
+    .method-choice input:checked + .method-tile{border-color:rgba(105,240,192,.65);background:rgba(105,240,192,.085);box-shadow:inset 0 0 0 1px rgba(105,240,192,.13)}
+    .method-mark{display:grid;place-items:center;width:34px;height:34px;flex:0 0 auto;border-radius:11px;background:linear-gradient(135deg,#6c71ff,#39d9b1);color:#071b2b;font-size:10px;font-weight:950}
+    .method-name{display:block;color:#edf7ff;font-size:11px;font-weight:850}
+    .method-hint{display:block;margin-top:3px;color:#879bb2;font-size:9px;line-height:1.3}
+    .withdraw-submit{display:flex;width:100%;min-height:49px;align-items:center;justify-content:center;gap:9px;margin-top:3px;border:0;border-radius:13px;background:linear-gradient(105deg,#69f0c0,#35d8b3);color:#05231b;font-size:13px;font-weight:950;box-shadow:0 12px 27px rgba(52,217,173,.15);transition:.18s}
+    .withdraw-submit:hover{transform:translateY(-2px);filter:brightness(1.05)}
+    .withdraw-error{display:none;margin:0 0 13px;padding:10px 12px;border:1px solid rgba(255,125,125,.25);border-radius:11px;background:rgba(255,90,90,.07);color:#ffb8b8;font-size:11px;line-height:1.5}
+    .withdraw-error.show{display:block}
+    .withdraw-result{display:none;margin-top:15px;padding:15px;border:1px solid rgba(105,240,192,.23);border-radius:13px;background:rgba(105,240,192,.07)}
+    .withdraw-result.show{display:block}
+    .withdraw-result strong{display:block;color:#bdffe5;font-size:12px}
+    .withdraw-result p{margin:6px 0 0;color:#a9c0d2;font-size:11px;line-height:1.65}
+    .withdraw-side-list{display:grid;gap:12px;margin:17px 0 0;padding:0;list-style:none}
+    .withdraw-side-list li{display:flex;gap:10px;align-items:flex-start;color:#a8bbd0;font-size:11px;line-height:1.6}
+    .withdraw-side-list svg{width:16px;height:16px;flex:0 0 auto;margin-top:1px;color:var(--mint)}
+    .security-note{margin-top:17px;padding:13px 14px;border:1px solid rgba(255,196,100,.18);border-radius:12px;background:rgba(255,196,100,.045);color:#d7c49f;font-size:10px;line-height:1.7}
+    .withdraw-history{margin-top:17px}
+    .empty-withdrawal{display:flex;align-items:center;gap:13px;padding:17px;border:1px dashed rgba(180,207,237,.16);border-radius:14px;color:var(--muted)}
+    .empty-withdrawal .empty-icon{display:grid;place-items:center;width:40px;height:40px;flex:0 0 auto;border-radius:12px;background:rgba(105,240,192,.07);color:var(--mint);font-size:18px}
+    .empty-withdrawal strong{display:block;color:#e5eff8;font-size:11px}
+    .empty-withdrawal p{margin:4px 0 0;font-size:10px;line-height:1.5}
+    @media(max-width:850px){.withdrawal-layout{grid-template-columns:1fr}.withdrawal-intro{align-items:flex-start}}
+    @media(max-width:600px){.withdrawal-intro{display:block;margin-bottom:18px}.withdrawal-panel{padding:17px;border-radius:16px}.method-grid{grid-template-columns:1fr}.method-tile{min-height:64px}.balance-summary{padding:15px}.balance-summary .amount{font-size:24px}}
+
+  </style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <button class="icon-btn menu-toggle" id="menuToggle" aria-label="Open navigation" aria-expanded="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
+    <a class="brand" href="dashboard.html" aria-label="Earn Captcha dashboard">
+      <img class="brand-logo" src="earn-captcha-logo.png" alt="Earn Captcha — Solve Captcha, Earn Money">
+    </a>
+    <div class="top-spacer"></div>
+    <nav class="top-links" aria-label="Quick navigation"><a href="dashboard.html">Dashboard</a><a href="earn.html">Earn</a><a href="premium.html">Premium</a></nav>
+    <div class="top-actions">
+      <div class="notify-wrap">
+        <button class="icon-btn" id="messageBtn" aria-label="Messages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5Z"/></svg><span class="count">1</span></button>
+        <div class="notice-pop" id="messagePop"><strong>No new messages</strong><p>Your support messages and account updates will appear here.</p></div>
+      </div>
+      <div class="notify-wrap">
+        <button class="icon-btn" id="bellBtn" aria-label="Notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></button>
+        <div class="notice-pop" id="bellPop"><strong>You're all caught up</strong><p>Important earning and account notifications will show here.</p></div>
+      </div>
+    </div>
+  </header>
+  <div class="layout">
+    <aside class="sidebar" id="sidebar" aria-label="Dashboard sidebar">
+      <a class="sidebar-brand" href="dashboard.html" aria-label="Earn Captcha dashboard"><img src="earn-captcha-logo.png" alt="Earn Captcha"></a>
+      <div class="side-label">Workspace</div>
+      <nav class="side-nav" aria-label="Dashboard navigation">
+        <a class="nav-item" href="dashboard.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/></svg>Dashboard</a>
+        <a class="nav-item" href="earn.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m13 2-3 8H5l6 12 3-8h5L13 2Z"/></svg>Earn</a>
+        <a class="nav-item" href="premium.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z"/></svg>Premium</a>
+        <a class="nav-item" href="#community" data-nav="Community"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5a7.5 7.5 0 0 1-8 7.5 8 8 0 0 1-3.5-.8L4 20l1.3-4A7 7 0 0 1 4 12.5 7.5 7.5 0 0 1 12 5a7.5 7.5 0 0 1 8 6.5Z"/></svg>Community</a>
+        <a class="nav-item" href="#send-money" data-nav="Send Money"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4 20-7Z"/><path d="M22 2 11 13"/></svg>Send Money</a>
+        <a class="nav-item" href="#referral" data-nav="Referral"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg>Referral</a>
+        <a class="nav-item active" href="withdrawal.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></svg>Withdrawal</a>
+        <a class="nav-item" href="#profile" data-nav="My Profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>My Profile</a>
+      </nav>
+      <div class="side-label" style="margin-top:18px">Support</div>
+      <nav class="side-nav">
+        <a class="nav-item" href="#contact" data-nav="Contact Us"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5Z"/></svg>Contact Us</a>
+        <a class="nav-item" href="#help" data-nav="Help Center"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.5 2.5 0 1 1 4.4 1.6c-1.2 1.1-2 1.4-2 3M12 17.5h.01"/></svg>Help Center</a>
+      </nav>
+      <div class="side-bottom">
+        <div class="help-card"><strong>Need a hand?</strong><p>Visit our help center for account and earning guidance.</p><a class="help-link" href="#help">Get support <span aria-hidden="true">→</span></a></div>
+        <a class="nav-item signout" href="login.html" id="signOut"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 17l5-5-5-5M15 12H3M21 4v16"/></svg>Sign out</a>
+      </div>
+    </aside>
+    <div class="overlay" id="overlay"></div>
+    <main class="main" id="withdrawal">
+      <div class="content">
+        <section class="withdrawal-intro">
+          <div>
+            <span class="welcome-kicker"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></svg>Wallet payout</span>
+            <h1>Withdraw Earnings</h1>
+            <p class="withdrawal-subtitle">Request a payout to your EasyPaisa, JazzCash or bank account.</p>
+          </div>
+          <div class="date-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg><span id="todayDate">Today</span></div>
+        </section>
+
+        <div class="withdrawal-layout">
+          <section class="withdrawal-panel">
+            <h2>Withdrawal Request</h2>
+            <p class="panel-description">Enter the amount and the account where you want to receive your payout.</p>
+            <div class="balance-summary">
+              <div><span class="caption">Available Balance</span><span class="amount">$0.000</span></div>
+              <span class="balance-pill">Wallet balance</span>
+            </div>
+            <form id="withdrawalForm" novalidate>
+              <div class="withdraw-field">
+                <label for="withdrawAmount">Withdrawal Amount (USD)</label>
+                <input id="withdrawAmount" name="amount" type="number" min="0.01" step="0.01" placeholder="Enter amount, e.g. 10.00" inputmode="decimal" required>
+                <span class="field-help">Your request is checked against the available balance and sent to Firebase for review.</span>
+              </div>
+              <div class="withdraw-field">
+                <label>Choose Payout Method</label>
+                <div class="method-grid">
+                  <label class="method-choice"><input type="radio" name="payoutMethod" value="EasyPaisa" checked><span class="method-tile"><span class="method-mark">EP</span><span><span class="method-name">EasyPaisa</span><span class="method-hint">Mobile wallet</span></span></span></label>
+                  <label class="method-choice"><input type="radio" name="payoutMethod" value="JazzCash"><span class="method-tile"><span class="method-mark">JC</span><span><span class="method-name">JazzCash</span><span class="method-hint">Mobile wallet</span></span></span></label>
+                  <label class="method-choice"><input type="radio" name="payoutMethod" value="Bank Account"><span class="method-tile"><span class="method-mark">BK</span><span><span class="method-name">Bank Account</span><span class="method-hint">Bank transfer</span></span></span></label>
+                </div>
+              </div>
+              <div class="withdraw-field">
+                <label for="accountName">Account Holder Name</label>
+                <input id="accountName" name="accountName" type="text" maxlength="80" placeholder="Name registered on your account" autocomplete="name" required>
+              </div>
+              <div class="withdraw-field">
+                <label for="accountNumber" id="accountNumberLabel">EasyPaisa Mobile Number</label>
+                <input id="accountNumber" name="accountNumber" type="text" maxlength="34" placeholder="03XXXXXXXXX" autocomplete="off" required>
+                <span class="field-help" id="accountNumberHelp">Enter the mobile number linked to your EasyPaisa wallet.</span>
+              </div>
+              <div class="withdraw-field" id="bankNameField" hidden>
+                <label for="bankName">Bank Name</label>
+                <input id="bankName" name="bankName" type="text" maxlength="80" placeholder="Enter your bank name" autocomplete="organization">
+              </div>
+              <div class="withdraw-error" id="withdrawError" role="alert"></div>
+              <button class="withdraw-submit" type="submit"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></svg>Prepare Withdrawal Request</button>
+              <div class="withdraw-result" id="withdrawResult" role="status" aria-live="polite"><strong>Request details prepared</strong><p id="withdrawResultText"></p></div>
+            </form>
+          </section>
+
+          <aside class="withdrawal-panel">
+            <h2>How withdrawals work</h2>
+            <p class="panel-description">Check your payout details before preparing a request.</p>
+            <ul class="withdraw-side-list">
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg><span>Choose one payout method: EasyPaisa, JazzCash or Bank Account.</span></li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg><span>Enter the account holder name and correct wallet number or bank details.</span></li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg><span>Review the amount and payout information before submitting a real request.</span></li>
+            </ul>
+            <div class="security-note"><strong>Important:</strong> Never share your wallet PIN, password or OTP. Earn Captcha will not ask for these details to prepare a withdrawal.</div>
+            <div class="withdraw-history">
+              <h2>Recent Withdrawal Requests</h2>
+              <div class="empty-withdrawal"><span class="empty-icon">↗</span><span><strong>No requests to show</strong><p>Your withdrawal history will appear here after the account is connected to the database.</p></span></div>
+            </div>
+          </aside>
+        </div>
+        <p class="footer-note">Withdrawal page preview · Requests are not transmitted or paid until a secure server-side withdrawal system is connected.</p>
+      </div>
+    </main>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+  const sidebar=document.getElementById('sidebar');
+  const overlay=document.getElementById('overlay');
+  const menuToggle=document.getElementById('menuToggle');
+  function closeMenu(){sidebar.classList.remove('open');overlay.classList.remove('show');menuToggle.setAttribute('aria-expanded','false');menuToggle.setAttribute('aria-label','Open navigation');}
+  function openMenu(){sidebar.classList.add('open');overlay.classList.add('show');menuToggle.setAttribute('aria-expanded','true');menuToggle.setAttribute('aria-label','Close navigation');}
+  menuToggle.addEventListener('click',()=>{sidebar.classList.contains('open')?closeMenu():openMenu();});
+  overlay.addEventListener('click',closeMenu);
+  window.addEventListener('keydown',e=>{if(e.key==='Escape'){closeMenu();document.querySelectorAll('.notice-pop').forEach(p=>p.classList.remove('show'));}});
+  const today=document.getElementById('todayDate');
+  today.textContent=new Intl.DateTimeFormat('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'}).format(new Date());
+  function setupPop(buttonId,popId){const b=document.getElementById(buttonId),p=document.getElementById(popId);b.addEventListener('click',()=>{document.querySelectorAll('.notice-pop').forEach(x=>{if(x!==p)x.classList.remove('show')});p.classList.toggle('show')});document.addEventListener('click',e=>{if(!b.contains(e.target)&&!p.contains(e.target))p.classList.remove('show')});}
+  setupPop('messageBtn','messagePop');setupPop('bellBtn','bellPop');
+  let toastTimer;function showToast(message){const el=document.getElementById('toast');el.textContent=message;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),3200);}
+  document.querySelectorAll('[data-toast]').forEach(el=>el.addEventListener('click',e=>{e.preventDefault();showToast(el.dataset.toast);closeMenu();}));
+  document.querySelectorAll('.nav-item[data-nav],.top-links a[data-nav]').forEach(el=>el.addEventListener('click',e=>{e.preventDefault();const label=el.dataset.nav;document.querySelectorAll('.nav-item[data-nav]').forEach(n=>n.classList.toggle('active',n.dataset.nav===label));showToast(label==='Dashboard'?'You are viewing your dashboard.':label+' section is ready for integration.');closeMenu();}));
+  document.getElementById('signOut').addEventListener('click',e=>{e.preventDefault();showToast('Connect Firebase Authentication to enable sign out.');});
+
+  // Withdrawal form interactions (front-end preview only; no payment is sent).
+  const withdrawalForm=document.getElementById('withdrawalForm');
+  const methodRadios=[...document.querySelectorAll('input[name="payoutMethod"]')];
+  const accountLabel=document.getElementById('accountNumberLabel');
+  const accountInput=document.getElementById('accountNumber');
+  const accountHelp=document.getElementById('accountNumberHelp');
+  const bankNameField=document.getElementById('bankNameField');
+  const bankNameInput=document.getElementById('bankName');
+  function updatePayoutFields(){
+    const method=methodRadios.find(item=>item.checked)?.value||'EasyPaisa';
+    if(method==='Bank Account'){
+      accountLabel.textContent='Bank Account Number / IBAN';
+      accountInput.placeholder='Enter account number or IBAN';
+      accountHelp.textContent='Enter the bank account number or IBAN that belongs to you.';
+      bankNameField.hidden=false;
+      bankNameInput.required=true;
+    }else{
+      accountLabel.textContent=method+' Mobile Number';
+      accountInput.placeholder='03XXXXXXXXX';
+      accountHelp.textContent='Enter the mobile number linked to your '+method+' wallet.';
+      bankNameField.hidden=true;
+      bankNameInput.required=false;
+      bankNameInput.value='';
+    }
+  }
+  methodRadios.forEach(item=>item.addEventListener('change',updatePayoutFields));
+  updatePayoutFields();
+  withdrawalForm.addEventListener('submit',event=>{
+    event.preventDefault();
+    const error=document.getElementById('withdrawError');
+    const result=document.getElementById('withdrawResult');
+    const amount=Number(document.getElementById('withdrawAmount').value);
+    const method=methodRadios.find(item=>item.checked)?.value||'EasyPaisa';
+    const accountName=document.getElementById('accountName').value.trim();
+    const accountNumber=accountInput.value.trim();
+    const bankName=bankNameInput.value.trim();
+    error.classList.remove('show');
+    result.classList.remove('show');
+    let message='';
+    if(!Number.isFinite(amount)||amount<=0) message='Please enter a withdrawal amount greater than zero.';
+    else if(!accountName) message='Please enter the account holder name.';
+    else if(!accountNumber) message='Please enter your '+(method==='Bank Account'?'bank account number or IBAN':method+' mobile number')+'.';
+    else if(method==='Bank Account'&&!bankName) message='Please enter your bank name.';
+    if(message){error.textContent=message;error.classList.add('show');return;}
+    const prettyAmount=amount.toLocaleString('en-US',{style:'currency',currency:'USD',minimumFractionDigits:2,maximumFractionDigits:2});
+    const masked=accountNumber.length>4?'•••• '+accountNumber.slice(-4):accountNumber;
+    document.getElementById('withdrawResultText').textContent='Amount: '+prettyAmount+' · Method: '+method+' · Account: '+masked+'. This request is submitted to Firebase for administrator review. No payout is made until it is approved and processed.';
+    result.classList.add('show');
+    result.scrollIntoView({behavior:'smooth',block:'nearest'});
+  });
+
+</script>
+
+<script type="module" src="./firebase-page.js"></script>
+</body>
+</html>
