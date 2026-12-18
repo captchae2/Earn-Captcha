@@ -3,15 +3,15 @@
     ".read": false,
     ".write": false,
     "users": {
-      ".read": "auth != null && auth.uid === 'PASTE_ADMIN_UID_HERE'",
+      ".read": "auth != null && auth.uid === 'GxDsYSoI5IUXbDHWlf2TXVmqtaA2'",
       "$uid": {
-        ".read": "auth != null && (auth.uid === $uid || auth.uid === 'PASTE_ADMIN_UID_HERE')",
-        ".write": "auth != null && (auth.uid === 'PASTE_ADMIN_UID_HERE' || auth.uid === $uid)",
+        ".read": "auth != null && (auth.uid === $uid || auth.uid === 'GxDsYSoI5IUXbDHWlf2TXVmqtaA2')",
+        ".write": "auth != null && (auth.uid === 'GxDsYSoI5IUXbDHWlf2TXVmqtaA2' || auth.uid === $uid)",
         "uid": {
           ".validate": "newData.val() === $uid"
         },
         "email": {
-          ".validate": "auth.uid === 'PASTE_ADMIN_UID_HERE' || newData.val() === auth.token.email"
+          ".validate": "auth.uid === 'GxDsYSoI5IUXbDHWlf2TXVmqtaA2' || newData.val() === auth.token.email"
         },
         "fullName": {
           ".validate": "newData.isString() && newData.val().length <= 100"
@@ -32,50 +32,50 @@
           ".validate": "newData.isNumber()"
         },
         "updatedAt": {
-          ".validate": "auth.uid === 'PASTE_ADMIN_UID_HERE' || newData.isNumber()"
+          ".validate": "auth.uid === 'GxDsYSoI5IUXbDHWlf2TXVmqtaA2' || newData.isNumber()"
         }
       }
     },
     "accounts": {
-      ".read": "auth != null && auth.uid === 'PASTE_ADMIN_UID_HERE'",
+      ".read": "auth != null && auth.uid === 'GxDsYSoI5IUXbDHWlf2TXVmqtaA2'",
       "$uid": {
-        ".read": "auth != null && (auth.uid === $uid || auth.uid === 'PASTE_ADMIN_UID_HERE')",
-        ".write": "auth != null && (auth.uid === 'PASTE_ADMIN_UID_HERE' || (auth.uid === $uid && !data.exists() && newData.child('availableBalance').val() === 0 && newData.child('todayEarnings').val() === 0 && newData.child('totalDeposited').val() === 0 && newData.child('totalReferralEarnings').val() === 0 && newData.child('premiumTier').val() === 'Free'))",
+        ".read": "auth != null && (auth.uid === $uid || auth.uid === 'GxDsYSoI5IUXbDHWlf2TXVmqtaA2')",
+        ".write": "auth != null && (auth.uid === 'GxDsYSoI5IUXbDHWlf2TXVmqtaA2' || (auth.uid === $uid && !data.exists() && newData.child('availableBalance').val() === 0 && newData.child('todayEarnings').val() === 0 && newData.child('totalDeposited').val() === 0 && newData.child('totalReferralEarnings').val() === 0 && newData.child('premiumTier').val() === 'Free'))",
         "availableBalance": {
-          ".validate": "auth.uid === 'PASTE_ADMIN_UID_HERE' || newData.val() === 0"
+          ".validate": "auth.uid === 'GxDsYSoI5IUXbDHWlf2TXVmqtaA2' || newData.val() === 0"
         },
         "todayEarnings": {
-          ".validate": "auth.uid === 'PASTE_ADMIN_UID_HERE' || newData.val() === 0"
+          ".validate": "auth.uid === 'GxDsYSoI5IUXbDHWlf2TXVmqtaA2' || newData.val() === 0"
         },
         "yesterdayEarnings": {
-          ".validate": "auth.uid === 'PASTE_ADMIN_UID_HERE' || newData.val() === 0"
+          ".validate": "auth.uid === 'GxDsYSoI5IUXbDHWlf2TXVmqtaA2' || newData.val() === 0"
         },
         "totalReferralEarnings": {
-          ".validate": "auth.uid === 'PASTE_ADMIN_UID_HERE' || newData.val() === 0"
+          ".validate": "auth.uid === 'GxDsYSoI5IUXbDHWlf2TXVmqtaA2' || newData.val() === 0"
         },
         "totalDeposited": {
-          ".validate": "auth.uid === 'PASTE_ADMIN_UID_HERE' || newData.val() === 0"
+          ".validate": "auth.uid === 'GxDsYSoI5IUXbDHWlf2TXVmqtaA2' || newData.val() === 0"
         },
         "totalWithdrawn": {
-          ".validate": "auth.uid === 'PASTE_ADMIN_UID_HERE' || newData.val() === 0"
+          ".validate": "auth.uid === 'GxDsYSoI5IUXbDHWlf2TXVmqtaA2' || newData.val() === 0"
         },
         "dailyCompleted": {
-          ".validate": "auth.uid === 'PASTE_ADMIN_UID_HERE' || newData.val() === 0"
+          ".validate": "auth.uid === 'GxDsYSoI5IUXbDHWlf2TXVmqtaA2' || newData.val() === 0"
         },
         "captchaDayKey": {
-          ".validate": "auth.uid === 'PASTE_ADMIN_UID_HERE' || newData.val() === ''"
+          ".validate": "auth.uid === 'GxDsYSoI5IUXbDHWlf2TXVmqtaA2' || newData.val() === ''"
         },
         "premiumTier": {
-          ".validate": "auth.uid === 'PASTE_ADMIN_UID_HERE' || newData.val() === 'Free'"
+          ".validate": "auth.uid === 'GxDsYSoI5IUXbDHWlf2TXVmqtaA2' || newData.val() === 'Free'"
         },
         "premiumExpiresAt": {
-          ".validate": "auth.uid === 'PASTE_ADMIN_UID_HERE' || newData.val() === 0"
+          ".validate": "auth.uid === 'GxDsYSoI5IUXbDHWlf2TXVmqtaA2' || newData.val() === 0"
         },
         "dailyCaptchaLimit": {
-          ".validate": "auth.uid === 'PASTE_ADMIN_UID_HERE' || newData.val() === 100"
+          ".validate": "auth.uid === 'GxDsYSoI5IUXbDHWlf2TXVmqtaA2' || newData.val() === 100"
         },
         "captchaReward": {
-          ".validate": "auth.uid === 'PASTE_ADMIN_UID_HERE' || newData.val() === 0.001"
+          ".validate": "auth.uid === 'GxDsYSoI5IUXbDHWlf2TXVmqtaA2' || newData.val() === 0.001"
         },
         "createdAt": {
           ".validate": "newData.isNumber()"
@@ -83,11 +83,11 @@
       }
     },
     "depositRequests": {
-      ".read": "auth != null && auth.uid === 'PASTE_ADMIN_UID_HERE'",
+      ".read": "auth != null && auth.uid === 'GxDsYSoI5IUXbDHWlf2TXVmqtaA2'",
       "$uid": {
-        ".read": "auth != null && (auth.uid === $uid || auth.uid === 'PASTE_ADMIN_UID_HERE')",
+        ".read": "auth != null && (auth.uid === $uid || auth.uid === 'GxDsYSoI5IUXbDHWlf2TXVmqtaA2')",
         "$requestId": {
-          ".write": "auth != null && (auth.uid === 'PASTE_ADMIN_UID_HERE' || (auth.uid === $uid && !data.exists() && newData.child('uid').val() === auth.uid && newData.child('status').val() === 'pending'))",
+          ".write": "auth != null && (auth.uid === 'GxDsYSoI5IUXbDHWlf2TXVmqtaA2' || (auth.uid === $uid && !data.exists() && newData.child('uid').val() === auth.uid && newData.child('status').val() === 'pending'))",
           ".validate": "newData.hasChildren(['uid','email','packageUsd','amountPkr','paymentMethod','transactionLast4','receiptPath','receiptType','rewardPerCaptcha','dailyCaptchaLimit','validDays','status','createdAt'])",
           "uid": {
             ".validate": "newData.val() === $uid"
@@ -117,7 +117,7 @@
             ".validate": "newData.val() === 30"
           },
           "status": {
-            ".validate": "auth.uid === 'PASTE_ADMIN_UID_HERE' || newData.val() === 'pending'"
+            ".validate": "auth.uid === 'GxDsYSoI5IUXbDHWlf2TXVmqtaA2' || newData.val() === 'pending'"
           },
           "createdAt": {
             ".validate": "newData.isNumber()"
@@ -129,11 +129,11 @@
       }
     },
     "withdrawalRequests": {
-      ".read": "auth != null && auth.uid === 'PASTE_ADMIN_UID_HERE'",
+      ".read": "auth != null && auth.uid === 'GxDsYSoI5IUXbDHWlf2TXVmqtaA2'",
       "$uid": {
-        ".read": "auth != null && (auth.uid === $uid || auth.uid === 'PASTE_ADMIN_UID_HERE')",
+        ".read": "auth != null && (auth.uid === $uid || auth.uid === 'GxDsYSoI5IUXbDHWlf2TXVmqtaA2')",
         "$requestId": {
-          ".write": "auth != null && (auth.uid === 'PASTE_ADMIN_UID_HERE' || (auth.uid === $uid && !data.exists() && newData.child('uid').val() === auth.uid && newData.child('status').val() === 'pending' && newData.child('amountUsd').isNumber() && newData.child('amountUsd').val() > 0 && newData.child('amountUsd').val() <= root.child('accounts').child(auth.uid).child('availableBalance').val()))",
+          ".write": "auth != null && (auth.uid === 'GxDsYSoI5IUXbDHWlf2TXVmqtaA2' || (auth.uid === $uid && !data.exists() && newData.child('uid').val() === auth.uid && newData.child('status').val() === 'pending' && newData.child('amountUsd').isNumber() && newData.child('amountUsd').val() > 0 && newData.child('amountUsd').val() <= root.child('accounts').child(auth.uid).child('availableBalance').val()))",
           ".validate": "newData.hasChildren(['uid','amountUsd','payoutMethod','accountName','accountNumber','bankName','status','createdAt'])",
           "uid": {
             ".validate": "newData.val() === $uid"
@@ -154,7 +154,7 @@
             ".validate": "newData.isString() && newData.val().length <= 100"
           },
           "status": {
-            ".validate": "auth.uid === 'PASTE_ADMIN_UID_HERE' || newData.val() === 'pending'"
+            ".validate": "auth.uid === 'GxDsYSoI5IUXbDHWlf2TXVmqtaA2' || newData.val() === 'pending'"
           },
           "createdAt": {
             ".validate": "newData.isNumber()"
@@ -170,32 +170,32 @@
       }
     },
     "referralAttributions": {
-      ".read": "auth != null && auth.uid === 'PASTE_ADMIN_UID_HERE'",
+      ".read": "auth != null && auth.uid === 'GxDsYSoI5IUXbDHWlf2TXVmqtaA2'",
       "$uid": {
-        ".read": "auth != null && (auth.uid === $uid || auth.uid === 'PASTE_ADMIN_UID_HERE')",
-        ".write": "auth != null && (auth.uid === 'PASTE_ADMIN_UID_HERE' || (auth.uid === $uid && !data.exists() && newData.child('uid').val() === auth.uid))"
+        ".read": "auth != null && (auth.uid === $uid || auth.uid === 'GxDsYSoI5IUXbDHWlf2TXVmqtaA2')",
+        ".write": "auth != null && (auth.uid === 'GxDsYSoI5IUXbDHWlf2TXVmqtaA2' || (auth.uid === $uid && !data.exists() && newData.child('uid').val() === auth.uid))"
       }
     },
     "referralStats": {
-      ".read": "auth != null && auth.uid === 'PASTE_ADMIN_UID_HERE'",
+      ".read": "auth != null && auth.uid === 'GxDsYSoI5IUXbDHWlf2TXVmqtaA2'",
       "$uid": {
-        ".read": "auth != null && (auth.uid === $uid || auth.uid === 'PASTE_ADMIN_UID_HERE')",
-        ".write": "auth != null && auth.uid === 'PASTE_ADMIN_UID_HERE'"
+        ".read": "auth != null && (auth.uid === $uid || auth.uid === 'GxDsYSoI5IUXbDHWlf2TXVmqtaA2')",
+        ".write": "auth != null && auth.uid === 'GxDsYSoI5IUXbDHWlf2TXVmqtaA2'"
       }
     },
     "newsletterSubscribers": {
-      ".read": "auth != null && auth.uid === 'PASTE_ADMIN_UID_HERE'",
+      ".read": "auth != null && auth.uid === 'GxDsYSoI5IUXbDHWlf2TXVmqtaA2'",
       "$id": {
         ".write": "!data.exists() && newData.child('email').isString() && newData.child('email').val().length <= 254 && newData.child('source').val() === 'landing-page'",
         ".validate": "newData.hasChildren(['email','createdAt','source'])"
       }
     },
     "depositReceipts": {
-      ".read": "auth != null && auth.uid === 'PASTE_ADMIN_UID_HERE'",
+      ".read": "auth != null && auth.uid === 'GxDsYSoI5IUXbDHWlf2TXVmqtaA2'",
       "$uid": {
-        ".read": "auth != null && (auth.uid === $uid || auth.uid === 'PASTE_ADMIN_UID_HERE')",
+        ".read": "auth != null && (auth.uid === $uid || auth.uid === 'GxDsYSoI5IUXbDHWlf2TXVmqtaA2')",
         "$requestId": {
-          ".write": "auth != null && (auth.uid === 'PASTE_ADMIN_UID_HERE' || (auth.uid === $uid && !data.exists() && newData.child('uid').val() === auth.uid))",
+          ".write": "auth != null && (auth.uid === 'GxDsYSoI5IUXbDHWlf2TXVmqtaA2' || (auth.uid === $uid && !data.exists() && newData.child('uid').val() === auth.uid))",
           ".validate": "newData.hasChildren(['uid','data','type','createdAt'])",
           "uid": {
             ".validate": "newData.val() === $uid"
