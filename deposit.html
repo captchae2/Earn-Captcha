@@ -116,7 +116,7 @@ depositForm.addEventListener('submit', async e => {
       rewardPerCaptcha: Number(String(p.dataset.reward).replace('$','')),
       dailyCaptchaLimit: Number(p.dataset.daily),
       validityDays: 30,
-      status: 'pending',
+      status: 'awaiting_payment',
       createdAt: serverTimestamp()
     });
 
