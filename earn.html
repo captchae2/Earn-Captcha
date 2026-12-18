@@ -270,18 +270,38 @@
   function getActivePlanSlots() {
     const now = Date.now();
 
+    const packageSettings = {
+      3:   { dailyCaptchaLimit: 100, rewardPerCaptcha: 0.01 },
+      10:  { dailyCaptchaLimit: 200, rewardPerCaptcha: 0.01 },
+      20:  { dailyCaptchaLimit: 900, rewardPerCaptcha: 0.01 },
+      40:  { dailyCaptchaLimit: 900, rewardPerCaptcha: 0.02 },
+      80:  { dailyCaptchaLimit: 900, rewardPerCaptcha: 0.04 },
+      160: { dailyCaptchaLimit: 900, rewardPerCaptcha: 0.08 },
+      320: { dailyCaptchaLimit: 300, rewardPerCaptcha: 0.20 },
+      640: { dailyCaptchaLimit: 300, rewardPerCaptcha: 0.40 }
+    };
+
     const paidPlans = memberPackages
       .filter(plan =>
         plan.status === "active" &&
         Number(plan.expiresAt) > now
       )
-      .map(plan => ({
-        id: plan.id,
-        dailyCaptchaLimit: Number(plan.dailyCaptchaLimit),
-        rewardPerCaptcha: Number(plan.rewardPerCaptcha),
-        expiresAt: Number(plan.expiresAt),
-        activatedAt: Number(plan.activatedAt)
-      }))
+      .map(plan => {
+        const price = Number(plan.packageUSD);
+        const defaults = packageSettings[price];
+
+        return {
+          id: plan.id,
+          dailyCaptchaLimit: Number(
+            plan.dailyCaptchaLimit ?? defaults?.dailyCaptchaLimit ?? 0
+          ),
+          rewardPerCaptcha: Number(
+            plan.rewardPerCaptcha ?? defaults?.rewardPerCaptcha ?? 0
+          ),
+          expiresAt: Number(plan.expiresAt),
+          activatedAt: Number(plan.activatedAt || 0)
+        };
+      })
       .filter(plan =>
         plan.dailyCaptchaLimit > 0 &&
         plan.rewardPerCaptcha > 0
@@ -677,4 +697,4 @@
   });
 </script>
 </body>
-</html>
+</html> 
