@@ -153,6 +153,16 @@
   const packageButtons = [...document.querySelectorAll("[data-package]")];
 
   const allowedPackages = [3, 10, 20, 40, 80, 160, 320, 640];
+  const packagePlans = {
+    3:   { dailyCaptchaLimit: 100, rewardPerCaptcha: 0.01 },
+    10:  { dailyCaptchaLimit: 200, rewardPerCaptcha: 0.01 },
+    20:  { dailyCaptchaLimit: 900, rewardPerCaptcha: 0.01 },
+    40:  { dailyCaptchaLimit: 900, rewardPerCaptcha: 0.02 },
+    80:  { dailyCaptchaLimit: 900, rewardPerCaptcha: 0.04 },
+    160: { dailyCaptchaLimit: 900, rewardPerCaptcha: 0.08 },
+    320: { dailyCaptchaLimit: 300, rewardPerCaptcha: 0.20 },
+    640: { dailyCaptchaLimit: 300, rewardPerCaptcha: 0.40 }
+  };
   const PACKAGE_DURATION = 30 * 24 * 60 * 60 * 1000;
 
   let signedInUser = null;
@@ -255,7 +265,7 @@
       return;
     }
 
-    if (!allowedPackages.includes(price)) {
+    if (!allowedPackages.includes(price) || !packagePlans[price]) {
       showToast("Invalid package selected.");
       return;
     }
@@ -284,6 +294,8 @@
       if (!purchaseId) {
         throw new Error("Could not create a package purchase ID.");
       }
+
+      const plan = packagePlans[price];
 
       const result = await runTransaction(
         memberRef,
@@ -331,6 +343,8 @@
 
           const newPackage = {
             packageUSD: price,
+            dailyCaptchaLimit: plan.dailyCaptchaLimit,
+            rewardPerCaptcha: plan.rewardPerCaptcha,
             status: "active",
             activatedAt,
             expiresAt: activatedAt + PACKAGE_DURATION
