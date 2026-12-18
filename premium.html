@@ -129,7 +129,7 @@
   import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
   import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
   import {
-    getDatabase, ref, onValue, runTransaction
+    getDatabase, ref, onValue, runTransaction, push
   } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
 
   const firebaseConfig = {
@@ -156,7 +156,7 @@
 
   let signedInUser = null;
   let currentBalance = 0;
-  let activePackage = null;
+  let activePackages = [];
   let profileLoaded = false;
   let purchaseInProgress = false;
   let profileUnsubscribe = null;
@@ -171,10 +171,23 @@
 
     packageButtons.forEach(button => {
       button.disabled =
-        !signedInUser ||
-        !profileLoaded ||
-        purchaseInProgress ||
-        Boolean(activePackage);
+        !signedInUser || !profileLoaded || purchaseInProgress;
+    });
+  }
+
+  function updatePackageLabels() {
+    packageButtons.forEach(button => {
+      const price = Number(
+        String(button.dataset.package || "").replace("$", "")
+      );
+
+      const count = activePackages.filter(
+        item => Number(item.packageUSD) === price
+      ).length;
+
+      button.textContent = count
+        ? `Buy Another $${price} Package (${count} active)`
+        : `Select $${price} Package`;
     });
   }
 
@@ -198,38 +211,33 @@
 
     balanceElement.textContent = `$${currentBalance.toFixed(3)}`;
 
-    const savedPackage = profile.activePackage;
-    const expiry = Number(savedPackage?.expiresAt);
+    const now = Date.now();
 
+    const savedPackages = Object.entries(
+      profile.activePackages || {}
+    ).map(([id, item]) => ({
+      ...item,
+      purchaseId: id
+    }));
+
+    // Support an older single-package record already saved in Firebase.
     if (
-      savedPackage &&
-      savedPackage.status === "active" &&
-      Number.isFinite(expiry) &&
-      expiry > Date.now()
+      profile.activePackage &&
+      profile.activePackage.status === "active"
     ) {
-      activePackage = savedPackage;
-    } else {
-      activePackage = null;
+      savedPackages.push({
+        ...profile.activePackage,
+        purchaseId: "legacy"
+      });
     }
 
-    packageButtons.forEach(button => {
-      const price = Number(
-        String(button.dataset.package || "").replace("$", "")
-      );
-
-      if (activePackage) {
-        if (price === Number(activePackage.packageUSD)) {
-          button.textContent =
-            `Active · Ends ${new Date(expiry).toLocaleDateString()}`;
-        } else {
-          button.textContent = "Available after current package";
-        }
-      } else {
-        button.textContent = `Select $${price} Package`;
-      }
-    });
+    activePackages = savedPackages.filter(item =>
+      item.status === "active" &&
+      Number(item.expiresAt) > now
+    );
 
     profileLoaded = true;
+    updatePackageLabels();
     refreshButtons();
   }
 
@@ -242,17 +250,12 @@
     }
 
     if (!profileLoaded) {
-      showToast("Your balance is still loading. Please try again.");
+      showToast("Your balance is still loading.");
       return;
     }
 
     if (!allowedPackages.includes(price)) {
       showToast("Invalid package selected.");
-      return;
-    }
-
-    if (activePackage) {
-      showToast("Your current package is already active.");
       return;
     }
 
@@ -269,7 +272,17 @@
     let transactionError = "";
 
     try {
-      const memberRef = ref(database, `users/${signedInUser.uid}`);
+      const uid = signedInUser.uid;
+      const memberRef = ref(database, `users/${uid}`);
+
+      // Generate a unique ID for every package purchase.
+      const purchaseId = push(
+        ref(database, `users/${uid}/activePackages`)
+      ).key;
+
+      if (!purchaseId) {
+        throw new Error("Could not create a package purchase ID.");
+      }
 
       const result = await runTransaction(
         memberRef,
@@ -293,19 +306,11 @@
             return;
           }
 
-          if (current.accountLocked === true || current.balanceLocked === true) {
-            transactionError = "Your account or balance is locked.";
-            return;
-          }
-
-          const existingPackage = current.activePackage;
-
           if (
-            existingPackage &&
-            existingPackage.status === "active" &&
-            Number(existingPackage.expiresAt) > Date.now()
+            current.accountLocked === true ||
+            current.balanceLocked === true
           ) {
-            transactionError = "You already have an active package.";
+            transactionError = "Your account or balance is locked.";
             return;
           }
 
@@ -314,19 +319,30 @@
             return;
           }
 
+          const existingPackages = current.activePackages || {};
+
+          if (existingPackages[purchaseId]) {
+            transactionError = "Purchase ID already exists.";
+            return;
+          }
+
           const activatedAt = Date.now();
+
+          const newPackage = {
+            packageUSD: price,
+            status: "active",
+            activatedAt,
+            expiresAt: activatedAt + PACKAGE_DURATION
+          };
 
           return {
             ...current,
-
             balance: Number((balance - price).toFixed(3)),
-
-            activePackage: {
-              packageUSD: price,
-              status: "active",
-              activatedAt: activatedAt,
-              expiresAt: activatedAt + PACKAGE_DURATION
-            }
+            activePackages: {
+              ...existingPackages,
+              [purchaseId]: newPackage
+            },
+            lastPackagePurchaseId: purchaseId
           };
         },
         { applyLocally: false }
@@ -357,29 +373,13 @@
     } catch (error) {
       console.error("Package purchase failed:", error);
 
-      if (
-        error.code === "PERMISSION_DENIED" ||
-        String(error.message).includes("PERMISSION_DENIED")
-      ) {
-        showToast("Firebase Rules blocked the purchase. Please contact support.");
-      } else {
-        showToast(error.message || "Package purchase failed.");
-      }
+      showToast(
+        error.message || "Package purchase failed."
+      );
 
     } finally {
       purchaseInProgress = false;
-
-      if (activePackage) {
-        packageButtons.forEach(item => {
-          item.disabled = true;
-        });
-      } else {
-        packageButtons.forEach(item => {
-          item.textContent =
-            `Select $${Number(String(item.dataset.package).replace("$", ""))} Package`;
-        });
-      }
-
+      updatePackageLabels();
       refreshButtons();
     }
   }
@@ -391,7 +391,6 @@
 
   onAuthStateChanged(auth, user => {
     signedInUser = user;
-    resolveAuth(user);
 
     if (profileUnsubscribe) {
       profileUnsubscribe();
@@ -399,8 +398,10 @@
     }
 
     profileLoaded = false;
-    activePackage = null;
+    activePackages = [];
     refreshButtons();
+
+    resolveAuth(user);
 
     if (!user) {
       location.replace("login.html");
