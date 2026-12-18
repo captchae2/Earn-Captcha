@@ -90,7 +90,7 @@
 
   <script type="module">
     import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
-    import { getAuth, onAuthStateChanged, getIdTokenResult, signOut } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+    import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
     import { getDatabase, ref, get, onValue, update, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
 
     // Same Firebase project configuration used by the supplied dashboard.html and index.html.
@@ -508,30 +508,49 @@
 
     onAuthStateChanged(auth, async (user) => {
       currentAdmin = null;
+
       if (!user) {
         $("adminApp").classList.add("hidden");
-        setGate("Admin login required", "Sign in with your Firebase account, then ask the project owner to grant it the admin custom claim.", true);
+        setGate("Admin login required", "Please sign in with your account.", true);
         $("adminIdentity").textContent = "Not signed in";
         return;
       }
-      setGate("Verifying administrator", "Checking the admin custom claim from Firebase Authentication.");
+
+      setGate("Verifying administrator", "Checking your Realtime Database admin role.");
+
       try {
-        const token = await getIdTokenResult(user, true);
-        if (token.claims.admin !== true) {
+        const roleSnapshot = await get(
+          ref(db, `${DB_PATHS.users}/${user.uid}/role`)
+        );
+
+        const role = String(roleSnapshot.val() || "").trim().toLowerCase();
+
+        if (role !== "admin") {
           $("adminApp").classList.add("hidden");
-          setGate("Access denied", "This account does not have the Firebase admin custom claim. A hidden button or front-end password is not a secure replacement.", false);
+          setGate(
+            "Access denied",
+            "This account does not have the admin role in Realtime Database.",
+            false
+          );
           $("adminIdentity").textContent = "No admin permission";
           return;
         }
+
         currentAdmin = user;
         $("adminIdentity").textContent = user.email || user.uid;
         $("accessGate").classList.add("hidden");
         $("adminApp").classList.remove("hidden");
+
         watchQueues();
+
       } catch (error) {
         $("adminApp").classList.add("hidden");
-        setGate("Could not verify access", `Firebase authentication check failed: ${error.message}`, true);
-        console.error("Admin claim check failed:", error);
+        setGate(
+          "Could not verify access",
+          `Database check failed: ${error.message}`,
+          false
+        );
+        console.error("Admin role check failed:", error);
       }
     });
   </script>
