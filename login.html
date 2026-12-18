@@ -118,15 +118,80 @@
     <p class="footnote">Login form preview. Connect Firebase Authentication to securely sign in to user accounts.</p>
   </main>
 
-  <script>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
+    import {
+      getAuth,
+      signInWithEmailAndPassword
+    } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyBUtcHoQtvwxabQoZrkefieLgezeqMMRls",
+      authDomain: "earn-captcha-4b5c1.firebaseapp.com",
+      databaseURL: "https://earn-captcha-4b5c1-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "earn-captcha-4b5c1",
+      storageBucket: "earn-captcha-4b5c1.firebasestorage.app",
+      messagingSenderId: "1088364778086",
+      appId: "1:1088364778086:web:c62fa38089a7f4576353a7",
+      measurementId: "G-MDK1XDE2QT"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+
     const loginForm = document.getElementById('loginForm');
     const formMessage = document.getElementById('formMessage');
+    const submitButton = loginForm.querySelector('button[type="submit"]');
 
-    loginForm.addEventListener('submit', event => {
+    function showMessage(message, isError = false) {
+      formMessage.textContent = message;
+      formMessage.style.display = 'block';
+      formMessage.style.color = isError ? '#ffb4b4' : '#b8ffe6';
+      formMessage.style.borderColor = isError ? 'rgba(255, 125, 125, .3)' : 'rgba(105, 240, 192, .2)';
+      formMessage.style.background = isError ? 'rgba(255, 100, 100, .07)' : 'rgba(105, 240, 192, .07)';
+    }
+
+    function getLoginErrorMessage(error) {
+      switch (error.code) {
+        case 'auth/invalid-credential':
+        case 'auth/invalid-login-credentials':
+        case 'auth/wrong-password':
+        case 'auth/user-not-found':
+          return 'Incorrect email or password. Please try again.';
+        case 'auth/user-disabled':
+          return 'This account has been disabled. Please contact support.';
+        case 'auth/too-many-requests':
+          return 'Too many unsuccessful attempts. Please try again later.';
+        case 'auth/network-request-failed':
+          return 'Network error. Check your internet connection and try again.';
+        case 'auth/operation-not-allowed':
+          return 'Email/Password login is not enabled in Firebase Authentication.';
+        case 'auth/invalid-email':
+          return 'Please enter a valid email address.';
+        default:
+          return error.message || 'Login failed. Please try again.';
+      }
+    }
+
+    loginForm.addEventListener('submit', async event => {
       event.preventDefault();
       if (!loginForm.reportValidity()) return;
-      formMessage.style.display = 'block';
-      formMessage.textContent = 'Your details are valid. Connect Firebase Authentication to sign in securely.';
+
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+
+      submitButton.disabled = true;
+      submitButton.textContent = 'Logging in...';
+
+      try {
+        await signInWithEmailAndPassword(auth, email, password);
+        showMessage('Login successful. Redirecting to your dashboard...');
+        window.location.replace('dashboard.html');
+      } catch (error) {
+        showMessage(getLoginErrorMessage(error), true);
+        submitButton.disabled = false;
+        submitButton.textContent = 'Login';
+      }
     });
   </script>
 </body>

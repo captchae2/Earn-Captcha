@@ -222,7 +222,75 @@
   let toastTimer;function showToast(message){const el=document.getElementById('toast');el.textContent=message;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),3200);}
   document.querySelectorAll('[data-toast]').forEach(el=>el.addEventListener('click',e=>{e.preventDefault();showToast(el.dataset.toast);closeMenu();}));
   document.querySelectorAll('.nav-item[data-nav],.top-links a[data-nav]').forEach(el=>el.addEventListener('click',e=>{e.preventDefault();const label=el.dataset.nav;document.querySelectorAll('.nav-item[data-nav]').forEach(n=>n.classList.toggle('active',n.dataset.nav===label));showToast(label==='Dashboard'?'You are viewing your dashboard.':label+' section is ready for integration.');closeMenu();}));
-  document.getElementById('signOut').addEventListener('click',e=>{e.preventDefault();showToast('Connect Firebase Authentication to enable sign out.');});
+</script>
+<script type="module">
+  // Firebase connection for Earn Captcha dashboard.
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+  import { getAnalytics, isSupported } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-analytics.js";
+  import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
+  import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyBUtcHoQtvwxabQoZrkefieLgezeqMMRls",
+    authDomain: "earn-captcha-4b5c1.firebaseapp.com",
+    databaseURL: "https://earn-captcha-4b5c1-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "earn-captcha-4b5c1",
+    storageBucket: "earn-captcha-4b5c1.firebasestorage.app",
+    messagingSenderId: "1088364778086",
+    appId: "1:1088364778086:web:c62fa38089a7f4576353a7",
+    measurementId: "G-MDK1XDE2QT"
+  };
+
+  const firebaseApp = initializeApp(firebaseConfig);
+  const database = getDatabase(firebaseApp);
+  const auth = getAuth(firebaseApp);
+
+  // Expose initialized services for other dashboard scripts on this page.
+  window.earnCaptchaFirebase = { app: firebaseApp, database, auth };
+
+  // Analytics is enabled only in browsers/environments where it is supported.
+  isSupported()
+    .then((supported) => {
+      if (supported) getAnalytics(firebaseApp);
+    })
+    .catch((error) => console.warn("Firebase Analytics could not start:", error));
+
+  // Listen to Firebase's connection state without reading or changing user data.
+  onValue(
+    ref(database, ".info/connected"),
+    (snapshot) => {
+      console.info("Firebase Realtime Database:", snapshot.val() ? "connected" : "disconnected");
+    },
+    (error) => console.error("Firebase Realtime Database connection error:", error)
+  );
+
+  // Use the signed-in Firebase user's name when available.
+  onAuthStateChanged(
+    auth,
+    (user) => {
+      if (!user) return;
+      const userName = user.displayName || (user.email ? user.email.split("@")[0] : "Member");
+      const nameElement = document.querySelector(".user-name");
+      if (nameElement) nameElement.textContent = userName;
+    },
+    (error) => console.error("Firebase Authentication state error:", error)
+  );
+
+  // Connect the existing Sign out link to Firebase Authentication.
+  document.getElementById("signOut")?.addEventListener("click", async (event) => {
+    event.preventDefault();
+    try {
+      await signOut(auth);
+      window.location.href = "login.html";
+    } catch (error) {
+      console.error("Firebase sign-out failed:", error);
+      if (typeof window.showToast === "function") {
+        window.showToast("Unable to sign out. Please try again.");
+      } else {
+        alert("Unable to sign out. Please try again.");
+      }
+    }
+  });
 </script>
 </body>
 </html>

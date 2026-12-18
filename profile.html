@@ -288,50 +288,170 @@
   let toastTimer;function showToast(message){const el=document.getElementById('toast');el.textContent=message;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),3200);}
   document.querySelectorAll('[data-toast]').forEach(el=>el.addEventListener('click',e=>{e.preventDefault();showToast(el.dataset.toast);closeMenu();}));
   document.querySelectorAll('.nav-item[data-nav],.top-links a[data-nav]').forEach(el=>el.addEventListener('click',e=>{e.preventDefault();const label=el.dataset.nav;document.querySelectorAll('.nav-item[data-nav]').forEach(n=>n.classList.toggle('active',n.dataset.nav===label));showToast(label==='Dashboard'?'You are viewing your dashboard.':label+' section is ready for integration.');closeMenu();}));
-  document.getElementById('signOut').addEventListener('click',e=>{e.preventDefault();showToast('Connect Firebase Authentication to enable sign out.');});
 </script>
 
-<script>
-(() => {
-  const KEY = 'earnCaptchaProfilePreview';
+<script type="module">
+  import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
+  import { getAuth, onAuthStateChanged, signOut, updateProfile } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
+  import { getDatabase, ref, get, update, serverTimestamp } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js';
+
+  const firebaseConfig = {
+    apiKey: 'AIzaSyBUtcHoQtvwxabQoZrkefieLgezeqMMRls',
+    authDomain: 'earn-captcha-4b5c1.firebaseapp.com',
+    databaseURL: 'https://earn-captcha-4b5c1-default-rtdb.asia-southeast1.firebasedatabase.app',
+    projectId: 'earn-captcha-4b5c1',
+    storageBucket: 'earn-captcha-4b5c1.firebasestorage.app',
+    messagingSenderId: '1088364778086',
+    appId: '1:1088364778086:web:c62fa38089a7f4576353a7',
+    measurementId: 'G-MDK1XDE2QT'
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const database = getDatabase(app);
   const form = document.getElementById('profileForm');
-  if (!form) return;
-  const fields = ['fullName','email','phone','country'];
-  const defaults = {fullName:'', email:'', phone:'', country:'Pakistan'};
-  const load = () => {
-    try { return {...defaults, ...(JSON.parse(localStorage.getItem(KEY) || '{}'))}; }
-    catch (_) { return {...defaults}; }
-  };
-  const setText = (id, value, fallback) => { const el=document.getElementById(id); if(el) el.textContent=value || fallback; };
-  const updateSummary = data => {
-    const name = data.fullName.trim() || 'Earn Captcha Member';
-    setText('profileDisplayName', name, 'Earn Captcha Member');
-    setText('profileDisplayUsername', '@earncaptcha_user', '@earncaptcha_user');
-    setText('profileAvatar', name.split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0].toUpperCase()).join('') || 'EC', 'EC');
-    setText('overviewEmail', data.email, 'Not added');
-    setText('overviewPhone', data.phone, 'Not added');
-    setText('overviewCountry', data.country, 'Not added');
-  };
-  const put = data => fields.forEach(id => { const el=document.getElementById(id); if(el) el.value=data[id] || (id==='country'?'Pakistan':''); });
-  let current = load();
-  put(current); updateSummary(current);
-  document.getElementById('editProfileBtn')?.addEventListener('click', () => {
-    document.getElementById('fullName')?.focus({preventScroll:true});
-    document.getElementById('profileForm')?.scrollIntoView({behavior:'smooth',block:'center'});
-  });
-  form.addEventListener('submit', event => {
-    event.preventDefault();
-    const data = Object.fromEntries(fields.map(id => [id, document.getElementById(id).value.trim()]));
-    if (data.email && !document.getElementById('email').checkValidity()) { document.getElementById('email').reportValidity(); return; }
-    try { localStorage.setItem(KEY, JSON.stringify(data)); }
-    catch (_) { /* The form still previews in this page if storage is unavailable. */ }
-    current = data; updateSummary(data);
-    const toast = document.getElementById('toast');
-    if (toast) { toast.textContent='Profile details saved in this browser.'; toast.classList.add('show'); setTimeout(()=>toast.classList.remove('show'),3000); }
-  });
-  form.addEventListener('reset', () => setTimeout(() => { current=load(); updateSummary(current); }, 0));
-})();
-</script>
+  const fullNameInput = document.getElementById('fullName');
+  const usernameInput = document.getElementById('username');
+  const emailInput = document.getElementById('email');
+  const phoneInput = document.getElementById('phone');
+  const countryInput = document.getElementById('country');
+  const signOutLink = document.getElementById('signOut');
+  const editButton = document.getElementById('editProfileBtn');
+  let activeUser = null;
+  let currentProfile = { fullName: '', username: 'earncaptcha_user', email: '', phone: '', country: 'Pakistan' };
 
+  const setText = (id, value, fallback = '') => {
+    const element = document.getElementById(id);
+    if (element) element.textContent = value || fallback;
+  };
+
+  function updateSummary(profile) {
+    const name = (profile.fullName || '').trim() || 'Earn Captcha Member';
+    setText('profileDisplayName', name, 'Earn Captcha Member');
+    setText('profileDisplayUsername', '@' + (profile.username || 'earncaptcha_user'), '@earncaptcha_user');
+    setText('profileAvatar', name.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0].toUpperCase()).join('') || 'EC', 'EC');
+    setText('overviewUsername', profile.username, 'earncaptcha_user');
+    setText('overviewEmail', profile.email, 'Not added');
+    setText('overviewPhone', profile.phone, 'Not added');
+    setText('overviewCountry', profile.country, 'Not added');
+  }
+
+  function putProfile(profile) {
+    fullNameInput.value = profile.fullName || '';
+    usernameInput.value = profile.username || 'earncaptcha_user';
+    emailInput.value = profile.email || '';
+    phoneInput.value = profile.phone || '';
+    countryInput.value = profile.country || 'Pakistan';
+    updateSummary(profile);
+  }
+
+  function showError(message) {
+    showToast(message);
+  }
+
+  async function loadProfile(user) {
+    const snapshot = await get(ref(database, `users/${user.uid}`));
+    const stored = snapshot.exists() ? snapshot.val() : {};
+    const email = user.email || stored.email || '';
+    const fallbackUsername = (email.split('@')[0] || `member_${user.uid.slice(0, 8)}`)
+      .toLowerCase().replace(/[^a-z0-9_]/g, '_').slice(0, 30);
+    currentProfile = {
+      fullName: stored.fullName || stored.name || user.displayName || '',
+      username: stored.username || fallbackUsername || 'earncaptcha_user',
+      email,
+      phone: stored.phone || '',
+      country: stored.country || 'Pakistan'
+    };
+    // The email belongs to the Firebase Authentication account; change it through a verified auth flow.
+    emailInput.readOnly = true;
+    emailInput.title = 'This is your Firebase Authentication email address.';
+    putProfile(currentProfile);
+
+    // Keep the public member profile fields aligned with the registration record without replacing other user data.
+    await update(ref(database, `users/${user.uid}`), {
+      name: currentProfile.fullName,
+      fullName: currentProfile.fullName,
+      username: currentProfile.username,
+      email: currentProfile.email,
+      phone: currentProfile.phone,
+      country: currentProfile.country,
+      profileUpdatedAt: serverTimestamp()
+    });
+  }
+
+  onAuthStateChanged(auth, async user => {
+    if (!user) {
+      location.replace('login.html');
+      return;
+    }
+    activeUser = user;
+    try {
+      await loadProfile(user);
+    } catch (error) {
+      console.error('Firebase profile load failed:', error);
+      showError('Could not load your profile. Check your Firebase Realtime Database rules and connection.');
+    }
+  });
+
+  editButton?.addEventListener('click', () => {
+    fullNameInput.focus({ preventScroll: true });
+    form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!activeUser) {
+      showError('Please log in to update your profile.');
+      return;
+    }
+    const nextProfile = {
+      fullName: fullNameInput.value.trim(),
+      username: usernameInput.value.trim() || currentProfile.username,
+      email: activeUser.email || '',
+      phone: phoneInput.value.trim(),
+      country: countryInput.value || 'Pakistan'
+    };
+    if (nextProfile.fullName.length > 70) {
+      showError('Your name must be 70 characters or fewer.');
+      return;
+    }
+    try {
+      await update(ref(database, `users/${activeUser.uid}`), {
+        name: nextProfile.fullName,
+        fullName: nextProfile.fullName,
+        username: nextProfile.username,
+        email: nextProfile.email,
+        phone: nextProfile.phone,
+        country: nextProfile.country,
+        profileUpdatedAt: serverTimestamp()
+      });
+      if (nextProfile.fullName && nextProfile.fullName !== activeUser.displayName) {
+        await updateProfile(activeUser, { displayName: nextProfile.fullName });
+      }
+      currentProfile = nextProfile;
+      putProfile(currentProfile);
+      showToast('Profile details saved to your Firebase account.');
+    } catch (error) {
+      console.error('Firebase profile save failed:', error);
+      showError('Could not save your profile. Please check your connection and Realtime Database rules.');
+    }
+  });
+
+  form.addEventListener('reset', event => {
+    event.preventDefault();
+    putProfile(currentProfile);
+  });
+
+  signOutLink.addEventListener('click', async event => {
+    event.preventDefault();
+    try {
+      await signOut(auth);
+      location.replace('login.html');
+    } catch (error) {
+      console.error('Firebase sign-out failed:', error);
+      showError('Sign out failed. Please try again.');
+    }
+  });
+</script>
 </body>
 </html>

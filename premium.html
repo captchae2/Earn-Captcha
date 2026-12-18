@@ -124,8 +124,112 @@
     window.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu();});
     let toastTimer;
     function showToast(message){const el=document.getElementById('toast');el.textContent=message;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),3600);}
-    document.getElementById('depositNow').addEventListener('click',()=>showToast('Payment processing is not connected yet. No deposit has been made.'));
-    document.querySelectorAll('[data-package]').forEach(button=>button.addEventListener('click',()=>showToast(button.dataset.package+' package selected for preview. Connect Firebase and a payment provider before activating packages.')));
+  </script>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+    import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+    import { getDatabase, ref, get, onValue } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyBUtcHoQtvwxabQoZrkefieLgezeqMMRls",
+      authDomain: "earn-captcha-4b5c1.firebaseapp.com",
+      databaseURL: "https://earn-captcha-4b5c1-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "earn-captcha-4b5c1",
+      storageBucket: "earn-captcha-4b5c1.firebasestorage.app",
+      messagingSenderId: "1088364778086",
+      appId: "1:1088364778086:web:c62fa38089a7f4576353a7",
+      measurementId: "G-MDK1XDE2QT"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const database = getDatabase(app);
+    const balanceElement = document.querySelector('.balance-card strong');
+    const depositNowButton = document.getElementById('depositNow');
+    const packageButtons = [...document.querySelectorAll('[data-package]')];
+    let signedInUser = null;
+    let authResolved = false;
+    let resolveAuth;
+    const authReady = new Promise(resolve => { resolveAuth = resolve; });
+
+    function setButtonsEnabled(enabled) {
+      depositNowButton.disabled = !enabled;
+      packageButtons.forEach(button => { button.disabled = !enabled; });
+    }
+
+    function openDeposit(packageValue = '') {
+      if (!signedInUser) {
+        showToast('Please log in before choosing a premium package.');
+        location.href = 'login.html';
+        return;
+      }
+      const url = new URL('deposit.html', location.href);
+      if (packageValue) url.searchParams.set('package', packageValue);
+      location.href = url.href;
+    }
+
+    setButtonsEnabled(false);
+
+    // Read the signed-in member's own profile; the registration page stores it at users/{uid}.
+    onAuthStateChanged(auth, async user => {
+      signedInUser = user;
+      authResolved = true;
+      resolveAuth(user);
+
+      if (!user) {
+        location.replace('login.html');
+        return;
+      }
+
+      setButtonsEnabled(true);
+      try {
+        const profileSnapshot = await get(ref(database, `users/${user.uid}`));
+        if (!profileSnapshot.exists()) {
+          showToast('Your member profile was not found. Please contact support.');
+          return;
+        }
+        // The current registration schema has no wallet balance field, so retain the displayed placeholder.
+      } catch (error) {
+        console.error('Could not read the Firebase member profile:', error);
+        showToast('Could not load your member profile. Please check your connection.');
+      }
+    }, error => {
+      console.error('Firebase Authentication state error:', error);
+      showToast('Could not verify your login. Please refresh the page.');
+      setButtonsEnabled(false);
+      if (!authResolved) {
+        authResolved = true;
+        resolveAuth(null);
+      }
+    });
+
+    // Monitor the Realtime Database connection for this page.
+    onValue(ref(database, '.info/connected'), snapshot => {
+      console.info('Firebase Realtime Database:', snapshot.val() ? 'connected' : 'disconnected');
+    }, error => console.error('Firebase Realtime Database connection error:', error));
+
+    depositNowButton.addEventListener('click', async () => {
+      await authReady;
+      if (!signedInUser) {
+        location.href = 'login.html';
+        return;
+      }
+      openDeposit();
+    });
+
+    packageButtons.forEach(button => button.addEventListener('click', async () => {
+      await authReady;
+      if (!signedInUser) {
+        location.href = 'login.html';
+        return;
+      }
+      const packageValue = String(button.dataset.package || '').replace('$', '');
+      if (!['3', '10', '20', '40', '80', '160', '320', '640'].includes(packageValue)) {
+        showToast('Invalid package selected. Please try again.');
+        return;
+      }
+      openDeposit(packageValue);
+    }));
   </script>
 </body>
 </html>

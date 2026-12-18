@@ -202,7 +202,7 @@
       </div>
     </aside>
     <div class="overlay" id="overlay"></div>
-    
+
     <main class="main" id="referralPage">
       <div class="referral-content">
         <section class="referral-heading">
@@ -214,13 +214,13 @@
         </section>
 
         <section class="ref-code-card" aria-labelledby="yourReferralCode">
-          <div class="ref-overline" id="yourReferralCode">Your referral code <span style="font-weight:600;color:#71869f;text-transform:none;letter-spacing:0">(preview)</span></div>
-          <div class="ref-code" id="refCode">EC4D1851</div>
+          <div class="ref-overline" id="yourReferralCode">Your referral code <span id="refCodeStatus" style="font-weight:600;color:#71869f;text-transform:none;letter-spacing:0">(connecting...)</span></div>
+          <div class="ref-code" id="refCode">—</div>
           <div class="ref-link-row">
-            <input class="ref-link-input" id="referralLink" type="text" readonly aria-label="Your referral link" value="register.html?ref=EC4D1851">
+            <input class="ref-link-input" id="referralLink" type="text" readonly aria-label="Your referral link" value="Loading your referral link...">
             <button class="ref-copy-btn" id="copyReferralLink" type="button">Copy Link</button>
           </div>
-          <p class="ref-help">Share this link with friends. Each person can use it to open the registration page. A unique code and automatic referral attribution will be enabled when Firebase is connected.</p>
+          <p class="ref-help">Share this link with friends. Each person can use it to open the registration page. Referral code and account statistics are loaded from Firebase.</p>
         </section>
 
         <section class="ref-stats" aria-label="Referral summary">
@@ -249,7 +249,7 @@
           <div class="commission-breakdown"><span>Level 1 rate: 5%</span><span>Level 2 rate: 0.5%</span><span>Average purchase assumption: $300</span></div>
           <p class="simulator-note">Illustrative estimate assumes one $300 eligible premium purchase per active referral each month. Actual commissions depend on real purchases and the final program rules.</p>
         </section>
-        <p class="footer-note">Referral preview · Counts, code and earnings are sample values until connected to Firebase.</p>
+        <p class="footer-note" id="referralFooterNote">Referral stats are being loaded from your account.</p>
       </div>
     </main>
 
@@ -265,54 +265,140 @@
   menuToggle.addEventListener('click',()=>{sidebar.classList.contains('open')?closeMenu():openMenu();});
   overlay.addEventListener('click',closeMenu);
   window.addEventListener('keydown',e=>{if(e.key==='Escape'){closeMenu();document.querySelectorAll('.notice-pop').forEach(p=>p.classList.remove('show'));}});
-  const today=document.getElementById('todayDate');
-  if(today) today.textContent=new Intl.DateTimeFormat('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'}).format(new Date());
-  function setupPop(buttonId,popId){const b=document.getElementById(buttonId),p=document.getElementById(popId);b.addEventListener('click',()=>{document.querySelectorAll('.notice-pop').forEach(x=>{if(x!==p)x.classList.remove('show')});p.classList.toggle('show')});document.addEventListener('click',e=>{if(!b.contains(e.target)&&!p.contains(e.target))p.classList.remove('show')});}
+  function setupPop(buttonId,popId){const b=document.getElementById(buttonId),p=document.getElementById(popId);if(!b||!p)return;b.addEventListener('click',()=>{document.querySelectorAll('.notice-pop').forEach(x=>{if(x!==p)x.classList.remove('show')});p.classList.toggle('show')});document.addEventListener('click',e=>{if(!b.contains(e.target)&&!p.contains(e.target))p.classList.remove('show')});}
   setupPop('messageBtn','messagePop');setupPop('bellBtn','bellPop');
   let toastTimer;function showToast(message){const el=document.getElementById('toast');el.textContent=message;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),3200);}
   document.querySelectorAll('[data-toast]').forEach(el=>el.addEventListener('click',e=>{e.preventDefault();showToast(el.dataset.toast);closeMenu();}));
   document.querySelectorAll('.nav-item[data-nav],.top-links a[data-nav]').forEach(el=>el.addEventListener('click',e=>{e.preventDefault();const label=el.dataset.nav;document.querySelectorAll('.nav-item[data-nav]').forEach(n=>n.classList.toggle('active',n.dataset.nav===label));showToast(label==='Dashboard'?'You are viewing your dashboard.':label+' section is ready for integration.');closeMenu();}));
-  document.getElementById('signOut').addEventListener('click',e=>{e.preventDefault();showToast('Connect Firebase Authentication to enable sign out.');});
 
-  // Referral page interactions (preview mode until Firebase is connected).
   const referralLinkField=document.getElementById('referralLink');
   const copyReferralButton=document.getElementById('copyReferralLink');
   if(referralLinkField && copyReferralButton){
-    const resolvedReferralUrl=new URL(referralLinkField.value,window.location.href).href;
-    referralLinkField.value=resolvedReferralUrl;
     copyReferralButton.addEventListener('click',async()=>{
+      const currentLink=referralLinkField.value;
+      if(!currentLink || currentLink.includes('Loading')){showToast('Your referral link is still loading.');return;}
       try{
-        if(navigator.clipboard && window.isSecureContext){await navigator.clipboard.writeText(resolvedReferralUrl);}
-        else{
-          referralLinkField.focus();referralLinkField.select();
-          const copied=document.execCommand('copy');
-          if(!copied) throw new Error('Copy unavailable');
-        }
-        copyReferralButton.textContent='Copied!';
-        showToast('Referral link copied.');
-        setTimeout(()=>copyReferralButton.textContent='Copy Link',1800);
-      }catch(error){
-        referralLinkField.focus();referralLinkField.select();
-        showToast('Select and copy the referral link.');
-      }
+        if(navigator.clipboard && window.isSecureContext){await navigator.clipboard.writeText(currentLink);}
+        else{referralLinkField.focus();referralLinkField.select();const copied=document.execCommand('copy');if(!copied)throw new Error('Copy unavailable');}
+        copyReferralButton.textContent='Copied!';showToast('Referral link copied.');setTimeout(()=>copyReferralButton.textContent='Copy Link',1800);
+      }catch(error){referralLinkField.focus();referralLinkField.select();showToast('Select and copy the referral link.');}
     });
   }
   const levelOneSlider=document.getElementById('levelOneSlider');
   const levelTwoSlider=document.getElementById('levelTwoSlider');
   function updateReferralEstimate(){
     if(!levelOneSlider || !levelTwoSlider) return;
-    const direct=Number(levelOneSlider.value);
-    const second=Number(levelTwoSlider.value);
-    const avgPurchase=300;
+    const direct=Number(levelOneSlider.value);const second=Number(levelTwoSlider.value);const avgPurchase=300;
     const monthly=(direct*avgPurchase*.05)+(direct*second*avgPurchase*.005);
     const money=value=>value.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2});
-    document.getElementById('levelOneValue').textContent=direct;
-    document.getElementById('levelTwoValue').textContent=second;
-    document.getElementById('monthlyCommission').textContent=money(monthly);
-    document.getElementById('yearlyCommission').textContent='Yearly: '+money(monthly*12);
+    document.getElementById('levelOneValue').textContent=direct;document.getElementById('levelTwoValue').textContent=second;
+    document.getElementById('monthlyCommission').textContent=money(monthly);document.getElementById('yearlyCommission').textContent='Yearly: '+money(monthly*12);
   }
   if(levelOneSlider && levelTwoSlider){levelOneSlider.addEventListener('input',updateReferralEstimate);levelTwoSlider.addEventListener('input',updateReferralEstimate);updateReferralEstimate();}
+</script>
 
+<script type="module">
+  import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+  import { getAuth, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+  import { getDatabase, ref, get, set, onValue } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
+
+  const firebaseConfig = {
+    apiKey: 'AIzaSyBUtcHoQtvwxabQoZrkefieLgezeqMMRls',
+    authDomain: 'earn-captcha-4b5c1.firebaseapp.com',
+    databaseURL: 'https://earn-captcha-4b5c1-default-rtdb.asia-southeast1.firebasedatabase.app',
+    projectId: 'earn-captcha-4b5c1',
+    storageBucket: 'earn-captcha-4b5c1.firebasestorage.app',
+    messagingSenderId: '1088364778086',
+    appId: '1:1088364778086:web:c62fa38089a7f4576353a7',
+    measurementId: 'G-MDK1XDE2QT'
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const db = getDatabase(app);
+  const byId = id => document.getElementById(id);
+  const formatMoney = value => '$' + (Number.isFinite(Number(value)) ? Number(value) : 0).toFixed(3);
+
+  async function ensureReferralCode(user) {
+    const userCodeRef = ref(db, `users/${user.uid}/referralCode`);
+    const existingCodeSnap = await get(userCodeRef);
+    const existingCode = existingCodeSnap.exists() ? String(existingCodeSnap.val()) : '';
+
+    const candidates = [];
+    if (existingCode) candidates.push(existingCode);
+    const cleanUid = user.uid.replace(/[^a-zA-Z0-9_-]/g, '').toUpperCase();
+    [10, 12, 16, 20, cleanUid.length].forEach(length => {
+      const candidate = 'EC' + cleanUid.slice(0, Math.max(8, length));
+      if (candidate && !candidates.includes(candidate)) candidates.push(candidate);
+    });
+
+    for (const code of candidates) {
+      const mappingRef = ref(db, `referralCodes/${code}`);
+      let mappingSnap = await get(mappingRef);
+      if (!mappingSnap.exists()) {
+        try { await set(mappingRef, user.uid); } catch (_) { /* Check mapping below; another tab may have created it. */ }
+        mappingSnap = await get(mappingRef);
+      }
+      if (mappingSnap.exists() && mappingSnap.val() === user.uid) {
+        if (existingCode !== code) await set(userCodeRef, code);
+        return code;
+      }
+    }
+    throw new Error('Could not reserve a unique referral code. Check your Realtime Database rules.');
+  }
+
+  function renderReferralStats(value) {
+    const stats = value || {};
+    const levelOne = Number(stats.levelOneCount ?? stats.level1Count ?? 0);
+    const levelTwo = Number(stats.levelTwoCount ?? stats.level2Count ?? 0);
+    const earnings = Number(stats.totalReferralEarnings ?? stats.totalEarnings ?? 0);
+    byId('levelOneCount').textContent = Number.isFinite(levelOne) ? String(levelOne) : '0';
+    byId('levelTwoCount').textContent = Number.isFinite(levelTwo) ? String(levelTwo) : '0';
+    byId('totalReferralEarnings').textContent = formatMoney(earnings);
+  }
+
+  onAuthStateChanged(auth, async user => {
+    if (!user) {
+      window.location.replace('login.html');
+      return;
+    }
+
+    byId('refCodeStatus').textContent = '(creating your code...)';
+    try {
+      const code = await ensureReferralCode(user);
+      byId('refCode').textContent = code;
+      const shareUrl = new URL('register.html', window.location.href);
+      shareUrl.searchParams.set('ref', code);
+      byId('referralLink').value = shareUrl.href;
+      byId('refCodeStatus').textContent = '(your unique code)';
+      byId('referralFooterNote').textContent = 'Referral data is linked to your signed-in account and updates when verified statistics are written to Firebase.';
+    } catch (error) {
+      console.error('Referral code setup failed:', error);
+      byId('refCode').textContent = 'Unavailable';
+      byId('refCodeStatus').textContent = '(setup required)';
+      byId('referralLink').value = '';
+      showToast('Referral code could not be created. Check Firebase Database Rules.');
+      byId('referralFooterNote').textContent = 'Referral code setup failed. Please check your Firebase Realtime Database rules.';
+    }
+
+    onValue(ref(db, `referralStats/${user.uid}`), snapshot => {
+      renderReferralStats(snapshot.val());
+    }, error => {
+      console.error('Referral stats could not be loaded:', error);
+      showToast('Referral statistics could not be loaded. Check database read rules.');
+    });
+  });
+
+  byId('signOut').addEventListener('click', async event => {
+    event.preventDefault();
+    try {
+      await signOut(auth);
+      window.location.href = 'login.html';
+    } catch (error) {
+      console.error('Sign out failed:', error);
+      showToast('Could not sign out. Please try again.');
+    }
+  });
 </script>
 </body>
 </html>

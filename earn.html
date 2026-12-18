@@ -142,7 +142,6 @@
     .captcha-done.show{display:block}
     @media(max-width:760px){
       .earn-content{width:100%}.earn-heading{margin-bottom:18px}.earn-stats{grid-template-columns:1fr;gap:10px;margin-top:18px}.earn-stat{min-height:94px;padding:15px 17px}.captcha-panel{padding:24px 15px 22px;margin-top:15px;gap:17px}.captcha-panel-top{align-items:flex-start;flex-direction:column}.captcha-form{grid-template-columns:minmax(0,1fr) auto;gap:8px}.captcha-input{grid-column:1/-1}.submit-captcha{width:100%}.refresh-captcha{width:49px}.daily-note{font-size:10px}}
-
   </style>
 </head>
 <body>
@@ -220,13 +219,34 @@
           <p class="daily-note" id="dailyProgressText">0 of 100 daily captchas completed. Your daily limit refreshes each day.</p>
           <div class="captcha-done" id="captchaDone">You have completed all 100 captchas for today. Come back tomorrow for a fresh set.</div>
         </section>
-        <p class="demo-note">Preview mode: progress and demo rewards are stored only in this browser. Firebase and secure server-side verification are required for real accounts, balances, and payments.</p>
+        <p class="demo-note">Demo mode: your progress and demo rewards sync to your Firebase member record. This browser-generated captcha is for preview only; secure server-side verification is required before any real balance or payout.</p>
       </div>
     </main>
   </div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script>
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
+  import { getAnalytics, isSupported as analyticsIsSupported } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-analytics.js";
+  import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
+  import { getDatabase, ref, runTransaction, onValue } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-database.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyBUtcHoQtvwxabQoZrkefieLgezeqMMRls",
+    authDomain: "earn-captcha-4b5c1.firebaseapp.com",
+    databaseURL: "https://earn-captcha-4b5c1-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "earn-captcha-4b5c1",
+    storageBucket: "earn-captcha-4b5c1.firebasestorage.app",
+    messagingSenderId: "1088364778086",
+    appId: "1:1088364778086:web:c62fa38089a7f4576353a7",
+    measurementId: "G-MDK1XDE2QT"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const db = getDatabase(app);
+  analyticsIsSupported().then(supported => { if (supported) getAnalytics(app); }).catch(() => {});
+
   const sidebar=document.getElementById('sidebar');
   const overlay=document.getElementById('overlay');
   const menuToggle=document.getElementById('menuToggle');
@@ -242,51 +262,49 @@
   let toastTimer;function showToast(message){const el=document.getElementById('toast');el.textContent=message;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),3200);}
   document.querySelectorAll('[data-toast]').forEach(el=>el.addEventListener('click',e=>{e.preventDefault();showToast(el.dataset.toast);closeMenu();}));
   document.querySelectorAll('.nav-item[data-nav],.top-links a[data-nav]').forEach(el=>el.addEventListener('click',e=>{e.preventDefault();const label=el.dataset.nav;document.querySelectorAll('.nav-item[data-nav]').forEach(n=>n.classList.toggle('active',n.dataset.nav===label));showToast(label==='Dashboard'?'You are viewing your dashboard.':label+' section is ready for integration.');closeMenu();}));
-  document.getElementById('signOut').addEventListener('click',e=>{e.preventDefault();showToast('Connect Firebase Authentication to enable sign out.');});
 
-  // Demo-only captcha flow. For production, verify challenges and credit balances on a trusted server.
   const CAPTCHA_LIMIT = 100;
   const CAPTCHA_REWARD = 0.001;
-  const CAPTCHA_STORAGE_KEY = 'earnCaptchaDemoState_v1';
   const captchaCanvas = document.getElementById('captchaCanvas');
   const captchaCtx = captchaCanvas.getContext('2d');
   const captchaForm = document.getElementById('captchaForm');
   const captchaAnswer = document.getElementById('captchaAnswer');
   const captchaFeedback = document.getElementById('captchaFeedback');
   const captchaDone = document.getElementById('captchaDone');
+  const submitCaptcha = document.getElementById('submitCaptcha');
+  const refreshCaptcha = document.getElementById('refreshCaptcha');
   const captchaChars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let currentCaptcha = '';
-  // Remember the previous visible challenge in this tab so refresh never repeats it.
   let previousCaptcha = '';
+  let currentUser = null;
+  let stateRef = null;
+  let stopStateListener = null;
+  let firebaseReady = false;
+  let captchaState = {day:localDayKey(), completed:0, remaining:CAPTCHA_LIMIT, demoBalance:0};
+
   try { previousCaptcha = sessionStorage.getItem('earnCaptchaLastShown') || ''; } catch (_) {}
-  function makeDifferentCaptcha(){
-    let next = '';
-    do {
-      next = Array.from({length:5}, () => captchaChars[Math.floor(Math.random()*captchaChars.length)]).join('');
-    } while (next === previousCaptcha);
-    previousCaptcha = next;
-    try { sessionStorage.setItem('earnCaptchaLastShown', next); } catch (_) {}
-    return next;
-  }
+  captchaForm.querySelectorAll('input,button').forEach(el => { el.disabled = true; });
 
   function localDayKey(){
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
   }
-  function loadCaptchaState(){
-    let saved = null;
-    try { saved = JSON.parse(localStorage.getItem(CAPTCHA_STORAGE_KEY) || 'null'); } catch (_) {}
-    const balance = saved && Number.isFinite(Number(saved.balance)) ? Math.max(0, Number(saved.balance)) : 0;
-    if (!saved || saved.day !== localDayKey()) return {day:localDayKey(), remaining:CAPTCHA_LIMIT, completed:0, balance};
-    const completed = Math.min(CAPTCHA_LIMIT, Math.max(0, Number(saved.completed) || 0));
-    return {day:localDayKey(), remaining:CAPTCHA_LIMIT-completed, completed, balance};
+  function makeDifferentCaptcha(){
+    let next = '';
+    do { next = Array.from({length:5}, () => captchaChars[Math.floor(Math.random()*captchaChars.length)]).join(''); }
+    while (next === previousCaptcha);
+    previousCaptcha = next;
+    try { sessionStorage.setItem('earnCaptchaLastShown', next); } catch (_) {}
+    return next;
   }
-  let captchaState = loadCaptchaState();
-  function saveCaptchaState(){
-    try { localStorage.setItem(CAPTCHA_STORAGE_KEY, JSON.stringify(captchaState)); } catch (_) {}
+  function setCaptchaFeedback(message, kind=''){
+    captchaFeedback.textContent = message;
+    captchaFeedback.className = `captcha-feedback ${kind}`.trim();
   }
-  function formatBalance(){ return '$' + captchaState.balance.toFixed(3); }
+  function formatBalance(){ return '$' + Number(captchaState.demoBalance || 0).toFixed(3); }
   function updateCaptchaStats(){
+    captchaState.completed = Math.min(CAPTCHA_LIMIT, Math.max(0, Number(captchaState.completed) || 0));
+    captchaState.remaining = Math.max(0, CAPTCHA_LIMIT - captchaState.completed);
     document.getElementById('captchasLeft').textContent = `${captchaState.remaining}/${CAPTCHA_LIMIT}`;
     document.getElementById('availableBalance').textContent = formatBalance();
     document.getElementById('taskCounter').textContent = captchaState.remaining ? `${captchaState.remaining} tasks available` : 'Daily limit reached';
@@ -294,18 +312,17 @@
     document.getElementById('dailyProgressText').textContent = `${captchaState.completed} of ${CAPTCHA_LIMIT} daily captchas completed. Your daily limit refreshes each day.`;
     const finished = captchaState.remaining <= 0;
     captchaDone.classList.toggle('show', finished);
-    captchaForm.querySelectorAll('input,button').forEach(el => { el.disabled = finished; });
+    captchaForm.querySelectorAll('input,button').forEach(el => { el.disabled = !firebaseReady || finished; });
     if (finished) captchaFeedback.textContent = 'Daily limit completed.';
   }
   function createCaptcha(){
-    if (captchaState.remaining <= 0) return;
+    if (captchaState.remaining <= 0 || !firebaseReady) return;
     currentCaptcha = makeDifferentCaptcha();
     const ctx = captchaCtx, w = captchaCanvas.width, h = captchaCanvas.height;
     ctx.clearRect(0,0,w,h);
     const bg = ctx.createLinearGradient(0,0,w,h);
     bg.addColorStop(0,'#15304a'); bg.addColorStop(1,'#10243b');
     ctx.fillStyle = bg; ctx.fillRect(0,0,w,h);
-    // Low-density decorative noise keeps the code visually distinct without obscuring it.
     for(let i=0;i<70;i++){
       ctx.fillStyle = ['rgba(105,240,192,.60)','rgba(102,184,255,.55)','rgba(154,123,255,.58)'][i%3];
       ctx.beginPath(); ctx.arc(Math.random()*w,Math.random()*h,Math.random()*1.7+.35,0,Math.PI*2); ctx.fill();
@@ -325,29 +342,123 @@
     }
     captchaAnswer.value = '';
   }
-  function setCaptchaFeedback(message, kind=''){
-    captchaFeedback.textContent = message;
-    captchaFeedback.className = `captcha-feedback ${kind}`.trim();
+  function applyDatabaseState(value){
+    const day = localDayKey();
+    const saved = value && typeof value === 'object' ? value : {};
+    const completed = saved.dayKey === day ? Math.min(CAPTCHA_LIMIT, Math.max(0, Number(saved.completedToday) || 0)) : 0;
+    captchaState = {
+      day,
+      completed,
+      remaining: Math.max(0, CAPTCHA_LIMIT - completed),
+      demoBalance: Math.max(0, Number(saved.demoBalance) || 0)
+    };
+    updateCaptchaStats();
+    if (firebaseReady && captchaState.remaining > 0 && !currentCaptcha) createCaptcha();
   }
-  document.getElementById('refreshCaptcha').addEventListener('click', () => {
+  async function initialiseMemberState(user){
+    currentUser = user;
+    stateRef = ref(db, `users/${user.uid}/earnDemo`);
+    const day = localDayKey();
+    const result = await runTransaction(stateRef, current => {
+      const saved = current && typeof current === 'object' ? current : {};
+      const oldBalance = Math.max(0, Number(saved.demoBalance) || 0);
+      if (saved.dayKey === day) return {...saved, demoBalance:oldBalance};
+      return {...saved, dayKey:day, completedToday:0, demoBalance:oldBalance, updatedAt:Date.now()};
+    });
+    if (!result.committed) throw new Error('Unable to initialise member earning data.');
+    if (stopStateListener) stopStateListener();
+    stopStateListener = onValue(stateRef, snapshot => applyDatabaseState(snapshot.val()), error => {
+      firebaseReady = false;
+      updateCaptchaStats();
+      setCaptchaFeedback('Could not read your earning data. Check your database rules and connection.','error');
+      console.error('Realtime Database listener:', error);
+    });
+    firebaseReady = true;
+    applyDatabaseState(result.snapshot.val());
+    captchaForm.querySelectorAll('input,button').forEach(el => { el.disabled = captchaState.remaining <= 0; });
+    if (captchaState.remaining > 0) createCaptcha();
+  }
+
+  refreshCaptcha.addEventListener('click', () => {
+    if (!firebaseReady) return;
     createCaptcha(); setCaptchaFeedback('A new code is ready.'); captchaAnswer.focus();
   });
-  captchaForm.addEventListener('submit', (event) => {
+
+  captchaForm.addEventListener('submit', async event => {
     event.preventDefault();
+    if (!firebaseReady || !currentUser || !stateRef) {
+      setCaptchaFeedback('Your account is still connecting. Please try again.','error');
+      return;
+    }
     if (captchaState.remaining <= 0) return;
     const answer = captchaAnswer.value.trim().toUpperCase();
     if (!answer){ setCaptchaFeedback('Please type the code first.','error'); captchaAnswer.focus(); return; }
     if (answer !== currentCaptcha){ setCaptchaFeedback('That code does not match. Please try again or refresh the code.','error'); captchaAnswer.select(); return; }
-    captchaState.completed += 1;
-    captchaState.remaining = Math.max(0, CAPTCHA_LIMIT-captchaState.completed);
-    captchaState.balance = Number((captchaState.balance + CAPTCHA_REWARD).toFixed(3));
-    saveCaptchaState(); updateCaptchaStats();
-    setCaptchaFeedback('Correct! $0.001 demo reward added to your local preview balance.','success');
-    if (captchaState.remaining > 0) createCaptcha();
-  });
-  updateCaptchaStats();
-  createCaptcha();
 
+    submitCaptcha.disabled = true;
+    refreshCaptcha.disabled = true;
+    try {
+      const day = localDayKey();
+      const transaction = await runTransaction(stateRef, current => {
+        const saved = current && typeof current === 'object' ? current : {};
+        const balance = Math.max(0, Number(saved.demoBalance) || 0);
+        const completed = saved.dayKey === day ? Math.min(CAPTCHA_LIMIT, Math.max(0, Number(saved.completedToday) || 0)) : 0;
+        if (completed >= CAPTCHA_LIMIT) return;
+        return {
+          dayKey:day,
+          completedToday:completed + 1,
+          demoBalance:Number((balance + CAPTCHA_REWARD).toFixed(3)),
+          updatedAt:Date.now()
+        };
+      });
+      if (!transaction.committed) {
+        applyDatabaseState(transaction.snapshot.val());
+        setCaptchaFeedback('Your daily captcha limit has been reached.','error');
+        return;
+      }
+      applyDatabaseState(transaction.snapshot.val());
+      setCaptchaFeedback('Correct! $0.001 demo reward saved to your Firebase demo balance.','success');
+      currentCaptcha = '';
+      if (captchaState.remaining > 0) createCaptcha();
+    } catch (error) {
+      console.error('Captcha demo save failed:', error);
+      setCaptchaFeedback('Could not save your progress. Please check your internet and Firebase rules.','error');
+    } finally {
+      updateCaptchaStats();
+      if (firebaseReady && captchaState.remaining > 0) {
+        submitCaptcha.disabled = false;
+        refreshCaptcha.disabled = false;
+      }
+    }
+  });
+
+  document.getElementById('signOut').addEventListener('click', async event => {
+    event.preventDefault();
+    try {
+      await signOut(auth);
+      location.replace('login.html');
+    } catch (error) {
+      console.error('Sign out failed:', error);
+      showToast('Unable to sign out. Please try again.');
+    }
+  });
+
+  onAuthStateChanged(auth, async user => {
+    if (!user) {
+      if (stopStateListener) stopStateListener();
+      location.replace('login.html');
+      return;
+    }
+    try {
+      await initialiseMemberState(user);
+      setCaptchaFeedback('Enter the characters shown above.');
+    } catch (error) {
+      console.error('Firebase member initialisation failed:', error);
+      firebaseReady = false;
+      updateCaptchaStats();
+      setCaptchaFeedback('Unable to connect your account data. Check Firebase configuration and Realtime Database rules.','error');
+    }
+  });
 </script>
 </body>
 </html>

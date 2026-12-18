@@ -460,7 +460,7 @@
         <a href="#faq">FAQs</a>
       </nav>
       <div class="nav-actions">
-        <a class="btn btn-ghost" href="#login">Log in</a>
+        <a class="btn btn-ghost" href="login.html">Log in</a>
         <a class="btn btn-primary" href="register.html">Get started <svg viewBox="0 0 24 24" fill="none"><path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
         <button class="menu-toggle" id="menuToggle" aria-label="Open navigation" aria-expanded="false" aria-controls="navLinks">
           <svg viewBox="0 0 24 24" fill="none"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
@@ -935,13 +935,7 @@
       });
     });
 
-    // Demo-only form handler. Replace this with Firebase Authentication / Firestore logic.
-    document.getElementById('demoForm').addEventListener('submit', event => {
-      event.preventDefault();
-      const message = document.getElementById('formMessage');
-      message.style.display = 'block';
-      event.target.reset();
-    });
+    // The newsletter form is connected to Firebase Realtime Database below.
 
     // Small reveal effect, with a fallback for browsers without IntersectionObserver.
     const revealItems = document.querySelectorAll('.reveal');
@@ -960,6 +954,75 @@
     }
 
     document.getElementById('year').textContent = new Date().getFullYear();
+  </script>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+    import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+    import { getDatabase, ref, set, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
+    import { getAnalytics, isSupported } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-analytics.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyBUtcHoQtvwxabQoZrkefieLgezeqMMRls",
+      authDomain: "earn-captcha-4b5c1.firebaseapp.com",
+      databaseURL: "https://earn-captcha-4b5c1-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "earn-captcha-4b5c1",
+      storageBucket: "earn-captcha-4b5c1.firebasestorage.app",
+      messagingSenderId: "1088364778086",
+      appId: "1:1088364778086:web:c62fa38089a7f4576353a7",
+      measurementId: "G-MDK1XDE2QT"
+    };
+
+    const firebaseApp = initializeApp(firebaseConfig);
+    const auth = getAuth(firebaseApp);
+    const database = getDatabase(firebaseApp);
+
+    // Initialize Analytics only when this browser supports it.
+    isSupported().then(supported => {
+      if (supported) getAnalytics(firebaseApp);
+    }).catch(error => console.warn("Firebase Analytics is unavailable:", error));
+
+    // Signed-in members can go directly to their dashboard from the Log in button.
+    const loginLink = document.querySelector('.nav-actions .btn-ghost');
+    onAuthStateChanged(auth, user => {
+      if (!loginLink) return;
+      loginLink.href = user ? "dashboard.html" : "login.html";
+      loginLink.textContent = user ? "Dashboard" : "Log in";
+    });
+
+    // Store the landing-page email form as a newsletter subscription (not a member account).
+    const newsletterForm = document.getElementById("demoForm");
+    const newsletterEmail = newsletterForm?.querySelector('input[name="email"]');
+    const newsletterMessage = document.getElementById("formMessage");
+    const newsletterButton = newsletterForm?.querySelector('button[type="submit"]');
+
+    newsletterForm?.addEventListener("submit", async event => {
+      event.preventDefault();
+      if (!newsletterForm.reportValidity() || !newsletterEmail || !newsletterMessage || !newsletterButton) return;
+
+      const email = newsletterEmail.value.trim();
+      const emailKey = encodeURIComponent(email.toLowerCase()).replace(/\./g, "%2E");
+
+      newsletterButton.disabled = true;
+      newsletterMessage.style.display = "block";
+      newsletterMessage.textContent = "Saving your email...";
+
+      try {
+        await set(ref(database, `newsletterSubscribers/${emailKey}`), {
+          email,
+          createdAt: serverTimestamp()
+        });
+        newsletterMessage.textContent = "Thanks! Your email has been saved.";
+        newsletterForm.reset();
+      } catch (error) {
+        console.error("Firebase newsletter submission failed:", error);
+        newsletterMessage.textContent = error?.code === "PERMISSION_DENIED"
+          ? "This email may already be subscribed, or the database rules blocked the request."
+          : "We could not save your email. Please try again later.";
+      } finally {
+        newsletterButton.disabled = false;
+      }
+    });
   </script>
 </body>
 </html>

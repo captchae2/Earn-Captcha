@@ -150,6 +150,12 @@
     .empty-withdrawal .empty-icon{display:grid;place-items:center;width:40px;height:40px;flex:0 0 auto;border-radius:12px;background:rgba(105,240,192,.07);color:var(--mint);font-size:18px}
     .empty-withdrawal strong{display:block;color:#e5eff8;font-size:11px}
     .empty-withdrawal p{margin:4px 0 0;font-size:10px;line-height:1.5}
+    .withdraw-history-list{display:grid;gap:9px}
+    .withdraw-history-item{padding:12px 13px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.025)}
+    .withdraw-history-item-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+    .withdraw-history-item strong{font-size:11px;color:#e5eff8}
+    .withdraw-history-item small{color:var(--muted);font-size:10px}
+    .withdraw-history-status{color:var(--mint)!important;text-transform:capitalize}
     @media(max-width:850px){.withdrawal-layout{grid-template-columns:1fr}.withdrawal-intro{align-items:flex-start}}
     @media(max-width:600px){.withdrawal-intro{display:block;margin-bottom:18px}.withdrawal-panel{padding:17px;border-radius:16px}.method-grid{grid-template-columns:1fr}.method-tile{min-height:64px}.balance-summary{padding:15px}.balance-summary .amount{font-size:24px}}
 
@@ -218,14 +224,14 @@
             <h2>Withdrawal Request</h2>
             <p class="panel-description">Enter the amount and the account where you want to receive your payout.</p>
             <div class="balance-summary">
-              <div><span class="caption">Available Balance</span><span class="amount">$0.000</span></div>
+              <div><span class="caption">Available Balance</span><span class="amount" id="availableBalance">$0.000</span></div>
               <span class="balance-pill">Wallet balance</span>
             </div>
             <form id="withdrawalForm" novalidate>
               <div class="withdraw-field">
                 <label for="withdrawAmount">Withdrawal Amount (USD)</label>
                 <input id="withdrawAmount" name="amount" type="number" min="0.01" step="0.01" placeholder="Enter amount, e.g. 10.00" inputmode="decimal" required>
-                <span class="field-help">Enter an amount greater than zero. Available balance will be checked when Firebase is connected.</span>
+                <span class="field-help">Your available wallet balance is checked before the request is submitted.</span>
               </div>
               <div class="withdraw-field">
                 <label>Choose Payout Method</label>
@@ -249,7 +255,7 @@
                 <input id="bankName" name="bankName" type="text" maxlength="80" placeholder="Enter your bank name" autocomplete="organization">
               </div>
               <div class="withdraw-error" id="withdrawError" role="alert"></div>
-              <button class="withdraw-submit" type="submit"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></svg>Prepare Withdrawal Request</button>
+              <button class="withdraw-submit" id="withdrawSubmit" type="submit"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></svg>Prepare Withdrawal Request</button>
               <div class="withdraw-result" id="withdrawResult" role="status" aria-live="polite"><strong>Request details prepared</strong><p id="withdrawResultText"></p></div>
             </form>
           </section>
@@ -265,11 +271,12 @@
             <div class="security-note"><strong>Important:</strong> Never share your wallet PIN, password or OTP. Earn Captcha will not ask for these details to prepare a withdrawal.</div>
             <div class="withdraw-history">
               <h2>Recent Withdrawal Requests</h2>
-              <div class="empty-withdrawal"><span class="empty-icon">↗</span><span><strong>No requests to show</strong><p>Your withdrawal history will appear here after the account is connected to the database.</p></span></div>
+              <div class="empty-withdrawal" id="withdrawHistoryEmpty"><span class="empty-icon">↗</span><span><strong>No requests to show</strong><p>Your withdrawal history will appear here after the account is connected to the database.</p></span></div>
+              <div class="withdraw-history-list" id="withdrawHistoryList"></div>
             </div>
           </aside>
         </div>
-        <p class="footer-note">Withdrawal page preview · Requests are not transmitted or paid until a secure server-side withdrawal system is connected.</p>
+        <p class="footer-note">Withdrawal requests are saved for administrator review. A request is not a completed payout until it is approved and processed.</p>
       </div>
     </main>
   </div>
@@ -291,9 +298,9 @@
   let toastTimer;function showToast(message){const el=document.getElementById('toast');el.textContent=message;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),3200);}
   document.querySelectorAll('[data-toast]').forEach(el=>el.addEventListener('click',e=>{e.preventDefault();showToast(el.dataset.toast);closeMenu();}));
   document.querySelectorAll('.nav-item[data-nav],.top-links a[data-nav]').forEach(el=>el.addEventListener('click',e=>{e.preventDefault();const label=el.dataset.nav;document.querySelectorAll('.nav-item[data-nav]').forEach(n=>n.classList.toggle('active',n.dataset.nav===label));showToast(label==='Dashboard'?'You are viewing your dashboard.':label+' section is ready for integration.');closeMenu();}));
-  document.getElementById('signOut').addEventListener('click',e=>{e.preventDefault();showToast('Connect Firebase Authentication to enable sign out.');});
+  document.getElementById('signOut').addEventListener('click',e=>{e.preventDefault();showToast('Signing out...');});
 
-  // Withdrawal form interactions (front-end preview only; no payment is sent).
+  // Keep the original payout-method field behavior.
   const withdrawalForm=document.getElementById('withdrawalForm');
   const methodRadios=[...document.querySelectorAll('input[name="payoutMethod"]')];
   const accountLabel=document.getElementById('accountNumberLabel');
@@ -320,30 +327,244 @@
   }
   methodRadios.forEach(item=>item.addEventListener('change',updatePayoutFields));
   updatePayoutFields();
-  withdrawalForm.addEventListener('submit',event=>{
-    event.preventDefault();
-    const error=document.getElementById('withdrawError');
-    const result=document.getElementById('withdrawResult');
-    const amount=Number(document.getElementById('withdrawAmount').value);
-    const method=methodRadios.find(item=>item.checked)?.value||'EasyPaisa';
-    const accountName=document.getElementById('accountName').value.trim();
-    const accountNumber=accountInput.value.trim();
-    const bankName=bankNameInput.value.trim();
-    error.classList.remove('show');
-    result.classList.remove('show');
-    let message='';
-    if(!Number.isFinite(amount)||amount<=0) message='Please enter a withdrawal amount greater than zero.';
-    else if(!accountName) message='Please enter the account holder name.';
-    else if(!accountNumber) message='Please enter your '+(method==='Bank Account'?'bank account number or IBAN':method+' mobile number')+'.';
-    else if(method==='Bank Account'&&!bankName) message='Please enter your bank name.';
-    if(message){error.textContent=message;error.classList.add('show');return;}
-    const prettyAmount=amount.toLocaleString('en-US',{style:'currency',currency:'USD',minimumFractionDigits:2,maximumFractionDigits:2});
-    const masked=accountNumber.length>4?'•••• '+accountNumber.slice(-4):accountNumber;
-    document.getElementById('withdrawResultText').textContent='Amount: '+prettyAmount+' · Method: '+method+' · Account: '+masked+'. This is a local preview only; it has not been sent to an administrator and no payout has been made. Connect Firebase and a secure server-side workflow to submit real withdrawal requests.';
-    result.classList.add('show');
-    result.scrollIntoView({behavior:'smooth',block:'nearest'});
+</script>
+
+<script type="module">
+  import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
+  import { getAuth, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
+  import { getDatabase, ref, get, onValue, push, set, serverTimestamp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-database.js';
+
+  const firebaseConfig = {
+    apiKey: 'AIzaSyBUtcHoQtvwxabQoZrkefieLgezeqMMRls',
+    authDomain: 'earn-captcha-4b5c1.firebaseapp.com',
+    databaseURL: 'https://earn-captcha-4b5c1-default-rtdb.asia-southeast1.firebasedatabase.app',
+    projectId: 'earn-captcha-4b5c1',
+    storageBucket: 'earn-captcha-4b5c1.firebasestorage.app',
+    messagingSenderId: '1088364778086',
+    appId: '1:1088364778086:web:c62fa38089a7f4576353a7',
+    measurementId: 'G-MDK1XDE2QT'
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const db = getDatabase(app);
+  const form = document.getElementById('withdrawalForm');
+  const amountInput = document.getElementById('withdrawAmount');
+  const errorBox = document.getElementById('withdrawError');
+  const resultBox = document.getElementById('withdrawResult');
+  const resultText = document.getElementById('withdrawResultText');
+  const submitButton = document.getElementById('withdrawSubmit');
+  const balanceElement = document.getElementById('availableBalance');
+  const historyList = document.getElementById('withdrawHistoryList');
+  const historyEmpty = document.getElementById('withdrawHistoryEmpty');
+  let currentUser = null;
+  let availableBalance = 0;
+  let balanceLoaded = false;
+  let submitting = false;
+  let unsubscribeBalance = null;
+  let unsubscribeHistory = null;
+
+  const showError = (message) => {
+    errorBox.textContent = message;
+    errorBox.classList.add('show');
+    resultBox.classList.remove('show');
+  };
+
+  const formatUSD = (value) => '$' + Number(value || 0).toLocaleString('en-US', {
+    minimumFractionDigits: 3,
+    maximumFractionDigits: 3
   });
 
+  const safeText = (value) => String(value ?? '');
+
+  function renderHistory(data) {
+    historyList.replaceChildren();
+    const entries = Object.entries(data || {}).sort((a, b) => {
+      const ta = Number(a[1]?.createdAt || 0);
+      const tb = Number(b[1]?.createdAt || 0);
+      return tb - ta;
+    }).slice(0, 5);
+
+    historyEmpty.hidden = entries.length > 0;
+    if (!entries.length) return;
+
+    for (const [id, item] of entries) {
+      const card = document.createElement('div');
+      card.className = 'withdraw-history-item';
+      const top = document.createElement('div');
+      top.className = 'withdraw-history-item-top';
+      const amount = document.createElement('strong');
+      amount.textContent = formatUSD(item.amount);
+      const status = document.createElement('small');
+      status.className = 'withdraw-history-status';
+      status.textContent = safeText(item.status || 'pending');
+      const details = document.createElement('small');
+      const date = item.createdAt ? new Date(Number(item.createdAt)).toLocaleString() : 'Just submitted';
+      details.textContent = `${safeText(item.method)} · ${date}`;
+      top.append(amount, status);
+      card.append(top, details);
+      historyList.append(card);
+    }
+  }
+
+  async function loadAccount(user) {
+    const profileSnapshot = await get(ref(db, `users/${user.uid}`));
+    const profile = profileSnapshot.exists() ? profileSnapshot.val() : {};
+    const nameInput = document.getElementById('accountName');
+    if (nameInput && !nameInput.value.trim()) {
+      nameInput.value = safeText(profile.fullName || profile.name || user.displayName || '');
+    }
+
+    // The withdrawable wallet balance must be maintained by trusted admin/server code.
+    // It is deliberately separate from the browser-only/demo captcha balance.
+    const balanceRef = ref(db, `users/${user.uid}/wallet/availableBalance`);
+    if (unsubscribeBalance) unsubscribeBalance();
+    unsubscribeBalance = onValue(balanceRef, (snapshot) => {
+      const value = snapshot.val();
+      availableBalance = Number.isFinite(Number(value)) && value !== null ? Math.max(0, Number(value)) : 0;
+      balanceLoaded = true;
+      balanceElement.textContent = formatUSD(availableBalance);
+    }, (error) => {
+      balanceLoaded = false;
+      balanceElement.textContent = 'Unavailable';
+      showError('Could not load your wallet balance. Please refresh or contact support.');
+      console.error('Wallet balance read failed:', error);
+    });
+
+    const historyRef = ref(db, `withdrawalRequests/${user.uid}`);
+    if (unsubscribeHistory) unsubscribeHistory();
+    unsubscribeHistory = onValue(historyRef, (snapshot) => {
+      renderHistory(snapshot.val());
+    }, (error) => {
+      console.error('Withdrawal history read failed:', error);
+      historyEmpty.hidden = false;
+      historyEmpty.querySelector('strong').textContent = 'History unavailable';
+      historyEmpty.querySelector('p').textContent = 'Your withdrawal history could not be loaded. Please try again later.';
+    });
+  }
+
+  // Capture-phase listener prevents the preview submit handler from also running.
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (!currentUser) {
+      showError('Please log in before submitting a withdrawal request.');
+      return;
+    }
+    if (submitting) return;
+
+    const amount = Number(amountInput.value);
+    const method = methodRadios.find(item => item.checked)?.value || 'EasyPaisa';
+    const accountName = document.getElementById('accountName').value.trim();
+    const accountNumber = accountInput.value.trim();
+    const bankName = bankNameInput.value.trim();
+
+    errorBox.classList.remove('show');
+    resultBox.classList.remove('show');
+
+    if (!Number.isFinite(amount) || amount <= 0) {
+      showError('Please enter a withdrawal amount greater than zero.');
+      amountInput.focus();
+      return;
+    }
+    if (!accountName) {
+      showError('Please enter the account holder name.');
+      document.getElementById('accountName').focus();
+      return;
+    }
+    if (!accountNumber) {
+      showError('Please enter your ' + (method === 'Bank Account' ? 'bank account number or IBAN' : method + ' mobile number') + '.');
+      accountInput.focus();
+      return;
+    }
+    if (method === 'Bank Account' && !bankName) {
+      showError('Please enter your bank name.');
+      bankNameInput.focus();
+      return;
+    }
+    if (!balanceLoaded) {
+      showError('Your available balance is not loaded yet. Please try again.');
+      return;
+    }
+    if (amount > availableBalance) {
+      showError(`Insufficient available balance. Your current balance is ${formatUSD(availableBalance)}.`);
+      return;
+    }
+
+    submitting = true;
+    submitButton.disabled = true;
+    submitButton.textContent = 'Submitting request...';
+
+    try {
+      // Re-read balance immediately before creating the request. Final payout/debit
+      // must still be revalidated atomically by trusted admin/server code.
+      const latestBalanceSnapshot = await get(ref(db, `users/${currentUser.uid}/wallet/availableBalance`));
+      const latestBalance = Number(latestBalanceSnapshot.val() ?? 0);
+      if (!Number.isFinite(latestBalance) || amount > latestBalance) {
+        availableBalance = Number.isFinite(latestBalance) ? Math.max(0, latestBalance) : 0;
+        balanceElement.textContent = formatUSD(availableBalance);
+        throw new Error(`Insufficient available balance. Your current balance is ${formatUSD(availableBalance)}.`);
+      }
+
+      const requestRef = push(ref(db, `withdrawalRequests/${currentUser.uid}`));
+      const requestData = {
+        requestId: requestRef.key,
+        uid: currentUser.uid,
+        email: currentUser.email || '',
+        amount: Number(amount.toFixed(2)),
+        currency: 'USD',
+        method,
+        accountName,
+        accountNumber,
+        bankName: method === 'Bank Account' ? bankName : '',
+        status: 'pending',
+        createdAt: serverTimestamp()
+      };
+      await set(requestRef, requestData);
+
+      const masked = accountNumber.length > 4 ? '•••• ' + accountNumber.slice(-4) : accountNumber;
+      resultText.textContent = `Request ID: ${requestRef.key} · Amount: ${formatUSD(amount)} · Method: ${method} · Account: ${masked}. Your request is saved for administrator review; no payout has been made yet.`;
+      resultBox.classList.add('show');
+      form.reset();
+      updatePayoutFields();
+      resultBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    } catch (error) {
+      console.error('Withdrawal submission failed:', error);
+      showError(error.message && error.message.startsWith('Insufficient')
+        ? error.message
+        : 'Could not submit your request. Please check your connection and Firebase Database Rules, then try again.');
+    } finally {
+      submitting = false;
+      submitButton.disabled = false;
+      submitButton.textContent = 'Prepare Withdrawal Request';
+    }
+  }, true);
+
+  document.getElementById('signOut').addEventListener('click', async (event) => {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    try {
+      await signOut(auth);
+      location.href = 'login.html';
+    } catch (error) {
+      console.error('Sign out failed:', error);
+      showError('Could not sign out. Please try again.');
+    }
+  }, true);
+
+  onAuthStateChanged(auth, async (user) => {
+    if (!user) {
+      location.replace('login.html');
+      return;
+    }
+    currentUser = user;
+    try {
+      await loadAccount(user);
+    } catch (error) {
+      console.error('Account loading failed:', error);
+      showError('Could not load your account data. Please check your Firebase Database Rules.');
+    }
+  });
 </script>
 </body>
 </html>
