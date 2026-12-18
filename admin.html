@@ -92,7 +92,6 @@
     import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
     import { getAuth, onAuthStateChanged, getIdTokenResult, signOut } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
     import { getDatabase, ref, get, onValue, update, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
-    import { getStorage, ref as storageRef, getDownloadURL } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-storage.js";
 
     // Same Firebase project configuration used by the supplied dashboard.html and index.html.
     const firebaseConfig = {
@@ -116,7 +115,6 @@
     const auth = getAuth(app);
     // Connect explicitly to this project's Asia-Southeast1 Realtime Database instance.
     const db = getDatabase(app, firebaseConfig.databaseURL);
-    const storage = getStorage(app);
 
     const $ = (id) => document.getElementById(id);
     let currentAdmin = null;
@@ -194,54 +192,36 @@
       }).sort((a, b) => Number(b[1]?.createdAt || b[1]?.timestamp || 0) - Number(a[1]?.createdAt || a[1]?.timestamp || 0));
     }
 
-    async function addReceiptPreview(card, receipt) {
+    function addReceiptPreview(card, receipt) {
       const section = createNode("div", "request-receipt");
       section.style.marginTop = "12px";
       section.style.paddingTop = "12px";
       section.style.borderTop = "1px solid rgba(180,207,237,.09)";
       section.append(createNode("div", "request-meta", "Payment receipt"));
 
-      if (!receipt?.storagePath) {
-        section.append(createNode("div", "request-meta", "No receipt file attached."));
+      if (!receipt || typeof receipt.imageData !== "string" || !receipt.imageData.startsWith("data:image/")) {
+        section.append(createNode("div", "request-meta", "No receipt image attached."));
         card.append(section);
         return;
       }
 
-      try {
-        const url = await getDownloadURL(storageRef(storage, receipt.storagePath));
-        if (String(receipt.contentType || "").startsWith("image/")) {
-          const link = createNode("a", "");
-          link.href = url;
-          link.target = "_blank";
-          link.rel = "noopener noreferrer";
-          const image = createNode("img", "");
-          image.src = url;
-          image.alt = "User payment receipt";
-          image.loading = "lazy";
-          image.style.display = "block";
-          image.style.width = "100%";
-          image.style.maxWidth = "320px";
-          image.style.maxHeight = "260px";
-          image.style.objectFit = "contain";
-          image.style.marginTop = "8px";
-          image.style.borderRadius = "10px";
-          image.style.background = "#fff";
-          link.append(image);
-          section.append(link);
-        } else {
-          const link = createNode("a", "btn", `Open receipt: ${receipt.fileName || "PDF receipt"}`);
-          link.href = url;
-          link.target = "_blank";
-          link.rel = "noopener noreferrer";
-          link.style.display = "inline-flex";
-          link.style.alignItems = "center";
-          link.style.marginTop = "8px";
-          section.append(link);
-        }
-      } catch (error) {
-        console.error("Could not load payment receipt:", error);
-        section.append(createNode("div", "request-meta", `Receipt could not be loaded: ${error.message}`));
-      }
+      const image = createNode("img", "");
+      image.src = receipt.imageData;
+      image.alt = "User payment receipt";
+      image.loading = "lazy";
+      image.style.display = "block";
+      image.style.width = "100%";
+      image.style.maxWidth = "320px";
+      image.style.maxHeight = "300px";
+      image.style.objectFit = "contain";
+      image.style.marginTop = "8px";
+      image.style.borderRadius = "10px";
+      image.style.background = "#fff";
+      image.style.padding = "5px";
+      section.append(image);
+
+      const fileInfo = createNode("div", "request-meta", `${receipt.fileName || "Receipt image"} · ${Math.max(1, Math.round(Number(receipt.size || 0) / 1024))} KB`);
+      section.append(fileInfo);
       card.append(section);
     }
 
@@ -278,7 +258,7 @@
         const right = createNode("div", "request-amount", Number.isFinite(amount) ? money(amount) : "Invalid amount");
         top.append(details, right);
         card.append(top);
-        if (isDeposit) await addReceiptPreview(card, record?.receipt);
+        if (isDeposit) addReceiptPreview(card, record?.receipt);
 
         const bottom = createNode("div", "request-bottom");
         const badge = createNode("span", `status ${state}`, state);
