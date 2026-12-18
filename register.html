@@ -111,165 +111,33 @@
       </form>
       <a class="back-link" href="index.html">← Back to home</a>
     </section>
-    <p class="footnote">Account registration is powered by Firebase Authentication.</p>
+    <p class="footnote">Registration form preview. Connect Firebase Authentication to create and securely store real user accounts.</p>
   </main>
 
-  <script type="module">
-    const form = document.getElementById('registerForm');
+  <script>
+    const registerForm = document.getElementById('registerForm');
     const passwordInput = document.getElementById('password');
     const confirmInput = document.getElementById('confirmPassword');
-    const message = document.getElementById('formMessage');
-    const submitButton = form.querySelector('button[type="submit"]');
-    let firebase = null;
-    let firebaseLoadError = null;
+    const formMessage = document.getElementById('formMessage');
 
-    function showMessage(text, success = false) {
-      message.textContent = text;
-      message.style.display = 'block';
-      message.dataset.state = success ? 'success' : 'error';
-    }
-    function explainFirebaseError(error) {
-      const code = error?.code || '';
-      const known = {
-        'auth/operation-not-allowed': 'Email/Password sign-in is not enabled. Firebase Console → Authentication → Sign-in method → Email/Password → Enable.',
-        'auth/unauthorized-domain': 'This website domain is not authorized. Firebase Console → Authentication → Settings → Authorized domains → Add the hostname shown in your browser address bar.',
-        'auth/email-already-in-use': 'This email is already registered. Please use the Login page.',
-        'auth/invalid-email': 'Please enter a valid email address.',
-        'auth/weak-password': 'Please choose a stronger password (at least 6 characters).',
-        'auth/network-request-failed': 'Network request failed. Check your internet connection and try again.',
-        'PERMISSION_DENIED': 'Authentication succeeded, but Realtime Database rules blocked profile creation. Check that the latest database rules have been deployed.'
-      };
-      return known[code] || `${code ? code + ': ' : ''}${error?.message || 'Unknown Firebase error.'}`;
-    }
-    function makeCode() {
-      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-      const bytes = new Uint8Array(8);
-      crypto.getRandomValues(bytes);
-      return Array.from(bytes, value => chars[value % chars.length]).join('');
-    }
-    async function createUniqueReferralCode(db, databaseApi, uid) {
-      for (let attempt = 0; attempt < 8; attempt++) {
-        const code = makeCode();
-        const codeRef = databaseApi.ref(db, `referralCodes/${code}`);
-        const snap = await databaseApi.get(codeRef);
-        if (!snap.exists()) {
-          await databaseApi.set(codeRef, { uid, createdAt: Date.now() });
-          return code;
-        }
+    function checkPasswordMatch() {
+      if (confirmInput.value && passwordInput.value !== confirmInput.value) {
+        confirmInput.setCustomValidity('Passwords do not match.');
+      } else {
+        confirmInput.setCustomValidity('');
       }
-      throw new Error('Could not create a unique referral code. Please try again.');
     }
 
-    passwordInput.addEventListener('input', () => confirmInput.setCustomValidity(''));
-    confirmInput.addEventListener('input', () => confirmInput.setCustomValidity(''));
+    passwordInput.addEventListener('input', checkPasswordMatch);
+    confirmInput.addEventListener('input', checkPasswordMatch);
 
-    // Attach the Firebase submit handler immediately, before loading SDK modules.
-    form.addEventListener('submit', async event => {
+    registerForm.addEventListener('submit', event => {
       event.preventDefault();
-      event.stopImmediatePropagation();
-      confirmInput.setCustomValidity(passwordInput.value === confirmInput.value ? '' : 'Passwords do not match.');
-      if (!form.reportValidity()) return;
-      if (!firebase) {
-        showMessage(firebaseLoadError
-          ? 'Firebase could not connect: ' + explainFirebaseError(firebaseLoadError)
-          : 'Firebase is still connecting. Please try again in a moment.');
-        return;
-      }
-
-      const fullName = document.getElementById('fullName').value.trim();
-      const email = document.getElementById('email').value.trim().toLowerCase();
-      submitButton.disabled = true;
-      showMessage('Creating your secure account…');
-      let accountCreated = false;
-      try {
-        const credential = await firebase.createUser(firebase.auth, email, passwordInput.value);
-        accountCreated = true;
-        await firebase.updateProfile(credential.user, { displayName: fullName });
-        const uid = credential.user.uid;
-        const referralCode = await createUniqueReferralCode(firebase.db, firebase.database, uid);
-        const usernameBase = email.split('@')[0].toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 18) || 'member';
-        await firebase.database.set(firebase.database.ref(firebase.db, `users/${uid}`), {
-          uid,
-          fullName,
-          username: `${usernameBase}_${uid.slice(0, 4).toLowerCase()}`,
-          email: credential.user.email || email,
-          phone: '',
-          country: 'Pakistan',
-          referralCode,
-          createdAt: Date.now()
-        });
-        await firebase.database.set(firebase.database.ref(firebase.db, `accounts/${uid}`), {
-          availableBalance: 0,
-          todayEarnings: 0,
-          yesterdayEarnings: 0,
-          totalReferralEarnings: 0,
-          totalDeposited: 0,
-          totalWithdrawn: 0,
-          dailyCompleted: 0,
-          captchaDayKey: '',
-          premiumTier: 'Free',
-          premiumExpiresAt: 0,
-          dailyCaptchaLimit: 100,
-          captchaReward: 0.001,
-          createdAt: Date.now()
-        });
-
-        const referredCode = (new URLSearchParams(location.search).get('ref') || '').trim().toUpperCase();
-        if (/^[A-Z2-9]{8}$/.test(referredCode) && referredCode !== referralCode) {
-          const refSnap = await firebase.database.get(firebase.database.ref(firebase.db, `referralCodes/${referredCode}`));
-          const referrerUid = refSnap.exists() ? refSnap.val()?.uid : '';
-          if (referrerUid && referrerUid !== uid) {
-            await firebase.database.set(firebase.database.ref(firebase.db, `referralAttributions/${uid}`), {
-              uid, referrerUid, referralCode: referredCode, status: 'pending-review', createdAt: Date.now()
-            });
-          }
-        }
-        showMessage('Account created successfully. Opening your dashboard…', true);
-        location.replace('dashboard.html');
-      } catch (error) {
-        console.error('Earn Captcha registration failed:', error);
-        const details = explainFirebaseError(error);
-        showMessage(accountCreated
-          ? 'Your Firebase login account was created, but saving your profile in Realtime Database failed. Do not register again with this email. Fix the database rules, then sign in. Details: ' + details
-          : details);
-        submitButton.disabled = false;
-      }
+      checkPasswordMatch();
+      if (!registerForm.reportValidity()) return;
+      formMessage.textContent = 'Your details passed the form checks. Connect Firebase Authentication to complete registration.';
+      formMessage.style.display = 'block';
     });
-
-    submitButton.disabled = true;
-    showMessage('Connecting to Firebase…');
-    try {
-      const version = '13.5.1';
-      const [appApi, authApi, databaseApi] = await Promise.all([
-        import(`https://www.gstatic.com/firebasejs/${version}/firebase-app.js`),
-        import(`https://www.gstatic.com/firebasejs/${version}/firebase-auth.js`),
-        import(`https://www.gstatic.com/firebasejs/${version}/firebase-database.js`)
-      ]);
-      const firebaseConfig = {
-        apiKey: 'AIzaSyBUtcHoQtvwxabQoZrkefieLgezeqMMRls',
-        authDomain: 'earn-captcha-4b5c1.firebaseapp.com',
-        databaseURL: 'https://earn-captcha-4b5c1-default-rtdb.asia-southeast1.firebasedatabase.app',
-        projectId: 'earn-captcha-4b5c1',
-        messagingSenderId: '1088364778086',
-        appId: '1:1088364778086:web:c62fa38089a7f4576353a7',
-        measurementId: 'G-MDK1XDE2QT'
-      };
-      const app = appApi.getApps().length ? appApi.getApp() : appApi.initializeApp(firebaseConfig);
-      firebase = {
-        auth: authApi.getAuth(app),
-        db: databaseApi.getDatabase(app, firebaseConfig.databaseURL),
-        createUser: authApi.createUserWithEmailAndPassword,
-        updateProfile: authApi.updateProfile,
-        database: databaseApi
-      };
-      submitButton.disabled = false;
-      message.style.display = 'none';
-    } catch (error) {
-      firebaseLoadError = error;
-      console.error('Firebase SDK failed to load:', error);
-      submitButton.disabled = false;
-      showMessage('Firebase SDK could not load. Open the site through its website URL (not the GitHub file preview), and check your internet connection. Details: ' + (error?.message || error));
-    }
   </script>
 </body>
 </html>

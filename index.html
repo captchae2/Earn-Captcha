@@ -858,7 +858,7 @@
     <section class="signup-section" id="signup">
       <div class="container">
         <div class="signup-box reveal">
-          <div><h3>Stay in the loop</h3><p>Subscribe to product updates and important Earn Captcha announcements.</p><div class="form-message" id="formMessage" role="status">Thanks for your interest in Earn Captcha.</div></div>
+          <div><h3>Stay in the loop</h3><p>This is a front-end signup preview. Connect Firebase Authentication before collecting real accounts.</p><div class="form-message" id="formMessage" role="status">Preview received. Firebase signup is not connected yet.</div></div>
           <form class="signup-form" id="demoForm">
             <label for="email" style="position:absolute;left:-9999px">Email address</label>
             <input id="email" name="email" type="email" placeholder="Enter your email address" autocomplete="email" required>
@@ -875,7 +875,7 @@
       <span class="footer-copy">© <span id="year"></span> Earn Captcha. All rights reserved.</span>
       <div class="footer-links"><a href="#how-it-works">How it works</a><a href="#faq">FAQs</a><a href="register.html">Get started</a></div>
     </div>
-    <p class="container disclaimer">Note: Account registration, profile data, payment requests, receipts, referrals, and reward records use Firebase services. Deposits and withdrawals remain pending until administrator review. Publish accurate platform terms, privacy details, and payout rules before launch.</p>
+    <p class="container disclaimer">Note: This file is a responsive landing-page front end only. Account registration, captcha delivery, reward calculation, referrals, database storage, and withdrawals are not connected. Add accurate platform terms, privacy details, payout rules, and Firebase services before publishing.</p>
   </footer>
 
   <script>
@@ -935,7 +935,7 @@
       });
     });
 
-    // Demo-only form handler. Firebase Authentication / Realtime Database connection is handled by firebase-page.js.
+    // Demo-only form handler. Replace this with Firebase Authentication / Firestore logic.
     document.getElementById('demoForm').addEventListener('submit', event => {
       event.preventDefault();
       const message = document.getElementById('formMessage');
@@ -961,7 +961,5 @@
 
     document.getElementById('year').textContent = new Date().getFullYear();
   </script>
-
-<script type="module" src="./firebase-page.js"></script>
 </body>
 </html>
