@@ -265,6 +265,59 @@
 
   const CAPTCHA_LIMIT = 100;
   const CAPTCHA_REWARD = 0.001;
+  let memberPackages = [];
+
+  function getActivePlanSlots() {
+    const now = Date.now();
+
+    const paidPlans = memberPackages
+      .filter(plan =>
+        plan.status === "active" &&
+        Number(plan.expiresAt) > now
+      )
+      .map(plan => ({
+        id: plan.id,
+        dailyCaptchaLimit: Number(plan.dailyCaptchaLimit),
+        rewardPerCaptcha: Number(plan.rewardPerCaptcha),
+        expiresAt: Number(plan.expiresAt),
+        activatedAt: Number(plan.activatedAt)
+      }))
+      .filter(plan =>
+        plan.dailyCaptchaLimit > 0 &&
+        plan.rewardPerCaptcha > 0
+      )
+      .sort((a, b) => a.activatedAt - b.activatedAt);
+
+    if (paidPlans.length > 0) return paidPlans;
+
+    return [{
+      id: "free-demo",
+      dailyCaptchaLimit: CAPTCHA_LIMIT,
+      rewardPerCaptcha: CAPTCHA_REWARD,
+      expiresAt: Infinity,
+      activatedAt: 0
+    }];
+  }
+
+  function getDailyPlanSummary(completedByPackage = {}) {
+    const plans = getActivePlanSlots();
+    let dailyLimit = 0;
+    let completed = 0;
+
+    for (const plan of plans) {
+      dailyLimit += plan.dailyCaptchaLimit;
+
+      const used = Number(completedByPackage[plan.id]) || 0;
+      completed += Math.min(plan.dailyCaptchaLimit, Math.max(0, used));
+    }
+
+    return {
+      dailyLimit,
+      completed,
+      remaining: Math.max(0, dailyLimit - completed)
+    };
+  }
+
   const captchaCanvas = document.getElementById('captchaCanvas');
   const captchaCtx = captchaCanvas.getContext('2d');
   const captchaForm = document.getElementById('captchaForm');
@@ -279,6 +332,7 @@
   let currentUser = null;
   let stateRef = null;
   let stopStateListener = null;
+  let stopPackagesListener = null;
   let firebaseReady = false;
   let captchaState = {day:localDayKey(), completed:0, remaining:CAPTCHA_LIMIT, demoBalance:0};
 
@@ -302,18 +356,43 @@
     captchaFeedback.className = `captcha-feedback ${kind}`.trim();
   }
   function formatBalance(){ return '$' + Number(captchaState.demoBalance || 0).toFixed(3); }
-  function updateCaptchaStats(){
-    captchaState.completed = Math.min(CAPTCHA_LIMIT, Math.max(0, Number(captchaState.completed) || 0));
-    captchaState.remaining = Math.max(0, CAPTCHA_LIMIT - captchaState.completed);
-    document.getElementById('captchasLeft').textContent = `${captchaState.remaining}/${CAPTCHA_LIMIT}`;
-    document.getElementById('availableBalance').textContent = formatBalance();
-    document.getElementById('taskCounter').textContent = captchaState.remaining ? `${captchaState.remaining} tasks available` : 'Daily limit reached';
-    document.getElementById('dailyProgressBar').style.width = `${(captchaState.completed/CAPTCHA_LIMIT)*100}%`;
-    document.getElementById('dailyProgressText').textContent = `${captchaState.completed} of ${CAPTCHA_LIMIT} daily captchas completed. Your daily limit refreshes each day.`;
-    const finished = captchaState.remaining <= 0;
+  function updateCaptchaStats() {
+    const summary = getDailyPlanSummary(
+      captchaState.completedByPackage || {}
+    );
+
+    captchaState.dailyLimit = summary.dailyLimit;
+    captchaState.completed = summary.completed;
+    captchaState.remaining = summary.remaining;
+
+    document.getElementById('captchasLeft').textContent =
+      `${summary.remaining}/${summary.dailyLimit}`;
+
+    document.getElementById('availableBalance').textContent =
+      formatBalance();
+
+    document.getElementById('taskCounter').textContent =
+      `${summary.remaining} tasks available`;
+
+    document.getElementById('dailyProgressBar').style.width =
+      `${summary.dailyLimit > 0
+        ? (summary.completed / summary.dailyLimit) * 100
+        : 0}%`;
+
+    document.getElementById('dailyProgressText').textContent =
+      `${summary.completed} of ${summary.dailyLimit} daily captchas completed. Your daily limit refreshes each day.`;
+
+    const finished = summary.remaining <= 0;
+
     captchaDone.classList.toggle('show', finished);
-    captchaForm.querySelectorAll('input,button').forEach(el => { el.disabled = !firebaseReady || finished; });
-    if (finished) captchaFeedback.textContent = 'Daily limit completed.';
+
+    captchaForm.querySelectorAll('input,button').forEach(el => {
+      el.disabled = !firebaseReady || finished;
+    });
+
+    if (finished) {
+      captchaFeedback.textContent = 'Daily limit completed.';
+    }
   }
   function createCaptcha(){
     if (captchaState.remaining <= 0 || !firebaseReady) return;
@@ -342,28 +421,103 @@
     }
     captchaAnswer.value = '';
   }
-  function applyDatabaseState(value){
+  function applyDatabaseState(value) {
     const day = localDayKey();
     const saved = value && typeof value === 'object' ? value : {};
-    const completed = saved.dayKey === day ? Math.min(CAPTCHA_LIMIT, Math.max(0, Number(saved.completedToday) || 0)) : 0;
+
+    let completedByPackage = {};
+
+    if (saved.dayKey === day) {
+      if (
+        saved.completedByPackage &&
+        typeof saved.completedByPackage === 'object'
+      ) {
+        completedByPackage = saved.completedByPackage;
+      } else if (Number(saved.completedToday) > 0) {
+        // Preserve old free-demo progress.
+        completedByPackage = {
+          "free-demo": Number(saved.completedToday)
+        };
+      }
+    }
+
     captchaState = {
       day,
-      completed,
-      remaining: Math.max(0, CAPTCHA_LIMIT - completed),
+      completedByPackage,
       demoBalance: Math.max(0, Number(saved.demoBalance) || 0)
     };
+
     updateCaptchaStats();
-    if (firebaseReady && captchaState.remaining > 0 && !currentCaptcha) createCaptcha();
+
+    if (
+      firebaseReady &&
+      captchaState.remaining > 0 &&
+      !currentCaptcha
+    ) {
+      createCaptcha();
+    }
   }
   async function initialiseMemberState(user){
     currentUser = user;
+    // Listen to all purchased packages for this member.
+    if (stopPackagesListener) {
+      stopPackagesListener();
+    }
+
+    stopPackagesListener = onValue(
+      ref(db, `users/${user.uid}`),
+      snapshot => {
+        const profile = snapshot.val() || {};
+
+        memberPackages = Object.entries(
+          profile.activePackages || {}
+        ).map(([id, plan]) => ({
+          ...plan,
+          id
+        }));
+
+        // Keep support for an older single-package purchase.
+        if (profile.activePackage) {
+          memberPackages.push({
+            ...profile.activePackage,
+            id: "legacy"
+          });
+        }
+
+        console.log("Member packages loaded:", memberPackages);
+        updateCaptchaStats();
+
+        if (firebaseReady && captchaState.remaining > 0 && !currentCaptcha) {
+          createCaptcha();
+        }
+      },
+      error => {
+        console.error("Could not load member packages:", error);
+      }
+    );
+
     stateRef = ref(db, `users/${user.uid}/earnDemo`);
     const day = localDayKey();
     const result = await runTransaction(stateRef, current => {
       const saved = current && typeof current === 'object' ? current : {};
       const oldBalance = Math.max(0, Number(saved.demoBalance) || 0);
-      if (saved.dayKey === day) return {...saved, demoBalance:oldBalance};
-      return {...saved, dayKey:day, completedToday:0, demoBalance:oldBalance, updatedAt:Date.now()};
+
+      if (saved.dayKey === day) {
+        return {
+          ...saved,
+          completedByPackage: saved.completedByPackage || {},
+          demoBalance: oldBalance
+        };
+      }
+
+      return {
+        ...saved,
+        dayKey: day,
+        completedToday: 0,
+        completedByPackage: {},
+        demoBalance: oldBalance,
+        updatedAt: Date.now()
+      };
     });
     if (!result.committed) throw new Error('Unable to initialise member earning data.');
     if (stopStateListener) stopStateListener();
@@ -399,16 +553,74 @@
     refreshCaptcha.disabled = true;
     try {
       const day = localDayKey();
+
+      let creditedReward = 0;
+      let creditedPlan = null;
+
       const transaction = await runTransaction(stateRef, current => {
-        const saved = current && typeof current === 'object' ? current : {};
-        const balance = Math.max(0, Number(saved.demoBalance) || 0);
-        const completed = saved.dayKey === day ? Math.min(CAPTCHA_LIMIT, Math.max(0, Number(saved.completedToday) || 0)) : 0;
-        if (completed >= CAPTCHA_LIMIT) return;
+        creditedReward = 0;
+        creditedPlan = null;
+
+        const saved = current && typeof current === 'object'
+          ? current
+          : {};
+
+        const balance = Math.max(
+          0,
+          Number(saved.demoBalance) || 0
+        );
+
+        let completedByPackage = {};
+
+        if (saved.dayKey === day) {
+          completedByPackage =
+            saved.completedByPackage &&
+            typeof saved.completedByPackage === 'object'
+              ? { ...saved.completedByPackage }
+              : {};
+
+          // Preserve progress from the older free demo system.
+          if (
+            Object.keys(completedByPackage).length === 0 &&
+            Number(saved.completedToday) > 0
+          ) {
+            completedByPackage["free-demo"] =
+              Number(saved.completedToday);
+          }
+        }
+
+        const plans = getActivePlanSlots();
+
+        // Use the oldest active package with remaining daily tasks.
+        const selectedPlan = plans.find(plan => {
+          const completed = Math.max(
+            0,
+            Number(completedByPackage[plan.id]) || 0
+          );
+
+          return completed < plan.dailyCaptchaLimit;
+        });
+
+        if (!selectedPlan) return;
+
+        creditedPlan = selectedPlan;
+        creditedReward = selectedPlan.rewardPerCaptcha;
+
+        completedByPackage[selectedPlan.id] =
+          (Number(completedByPackage[selectedPlan.id]) || 0) + 1;
+
+        const totalCompleted = Object.values(
+          completedByPackage
+        ).reduce((sum, value) => sum + (Number(value) || 0), 0);
+
         return {
-          dayKey:day,
-          completedToday:completed + 1,
-          demoBalance:Number((balance + CAPTCHA_REWARD).toFixed(3)),
-          updatedAt:Date.now()
+          dayKey: day,
+          completedToday: totalCompleted,
+          completedByPackage,
+          demoBalance: Number(
+            (balance + creditedReward).toFixed(3)
+          ),
+          updatedAt: Date.now()
         };
       });
       if (!transaction.committed) {
@@ -417,7 +629,10 @@
         return;
       }
       applyDatabaseState(transaction.snapshot.val());
-      setCaptchaFeedback('Correct! $0.001 demo reward saved to your Firebase demo balance.','success');
+      setCaptchaFeedback(
+        `Correct! $${creditedReward.toFixed(3)} reward from your ${creditedPlan?.id === "free-demo" ? "free demo" : "premium package"} has been saved.`,
+        'success'
+      );
       currentCaptcha = '';
       if (captchaState.remaining > 0) createCaptcha();
     } catch (error) {
@@ -446,6 +661,7 @@
   onAuthStateChanged(auth, async user => {
     if (!user) {
       if (stopStateListener) stopStateListener();
+      if (stopPackagesListener) stopPackagesListener();
       location.replace('login.html');
       return;
     }
@@ -462,3 +678,4 @@
 </script>
 </body>
 </html>
+```[cite: 1]
