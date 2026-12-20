@@ -354,7 +354,7 @@
   let stopStateListener = null;
   let stopPackagesListener = null;
   let firebaseReady = false;
-  let captchaState = {day:localDayKey(), completed:0, remaining:CAPTCHA_LIMIT, demoBalance:0};
+  let captchaState = {day:localDayKey(), completed:0, remaining:CAPTCHA_LIMIT, availableBalance:0};
 
   try { previousCaptcha = sessionStorage.getItem('earnCaptchaLastShown') || ''; } catch (_) {}
   captchaForm.querySelectorAll('input,button').forEach(el => { el.disabled = true; });
@@ -375,7 +375,7 @@
     captchaFeedback.textContent = message;
     captchaFeedback.className = `captcha-feedback ${kind}`.trim();
   }
-  function formatBalance(){ return '$' + Number(captchaState.demoBalance || 0).toFixed(3); }
+  function formatBalance(){ return '$' + Number(captchaState.availableBalance || 0).toFixed(3); }
   function updateCaptchaStats() {
     const summary = getDailyPlanSummary(
       captchaState.completedByPackage || {}
@@ -481,7 +481,7 @@
     captchaState = {
       day,
       completedByPackage,
-      demoBalance: Math.max(0, Number(saved.demoBalance) || 0)
+      availableBalance: Math.max(0, Number(saved.availableBalance ?? saved.demoBalance) || 0)
     };
 
     updateCaptchaStats();
@@ -534,16 +534,17 @@
     );
 
     stateRef = ref(db, `users/${user.uid}/earnDemo`);
+    const walletBalanceRef = ref(db, `users/${user.uid}/wallet/availableBalance`);
     const day = localDayKey();
     const result = await runTransaction(stateRef, current => {
       const saved = current && typeof current === 'object' ? current : {};
-      const oldBalance = Math.max(0, Number(saved.demoBalance) || 0);
+      const oldBalance = Math.max(0, Number(saved.availableBalance ?? saved.demoBalance) || 0);
 
       if (saved.dayKey === day) {
         return {
           ...saved,
           completedByPackage: saved.completedByPackage || {},
-          demoBalance: oldBalance
+          availableBalance: oldBalance
         };
       }
 
@@ -552,9 +553,14 @@
         dayKey: day,
         completedToday: 0,
         completedByPackage: {},
-        demoBalance: oldBalance,
+        availableBalance: oldBalance,
         updatedAt: Date.now()
       };
+    });
+    const txBalance = Math.max(0, Number(result.snapshot.val()?.availableBalance ?? result.snapshot.val()?.demoBalance) || 0);
+    await runTransaction(walletBalanceRef, cur => {
+      const curNum = Number(cur);
+      return Number.isFinite(curNum) && curNum > 0 ? curNum : txBalance;
     });
     if (!result.committed) throw new Error('Unable to initialise member earning data.');
     if (stopStateListener) stopStateListener();
@@ -604,7 +610,7 @@
 
         const balance = Math.max(
           0,
-          Number(saved.demoBalance) || 0
+          Number(saved.availableBalance ?? saved.demoBalance) || 0
         );
 
         let completedByPackage = {};
@@ -654,7 +660,7 @@
           dayKey: day,
           completedToday: totalCompleted,
           completedByPackage,
-          demoBalance: Number(
+          availableBalance: Number(
             (balance + creditedReward).toFixed(3)
           ),
           updatedAt: Date.now()
@@ -665,6 +671,8 @@
         setCaptchaFeedback('Your daily captcha limit has been reached.','error');
         return;
       }
+      const updatedBal = Math.max(0, Number(transaction.snapshot.val()?.availableBalance) || 0);
+      await runTransaction(ref(db, `users/${currentUser.uid}/wallet/availableBalance`), () => updatedBal);
       applyDatabaseState(transaction.snapshot.val());
       setCaptchaFeedback(
         `Correct! $${creditedReward.toFixed(3)} reward from your ${creditedPlan?.id === "free-demo" ? "free demo" : "premium package"} has been saved.`,

@@ -280,15 +280,31 @@
       if (nameElement) nameElement.textContent = userName;
 
       const balanceElement = document.getElementById("availableBalance");
-      stopBalanceListener = onValue(
+      let latestWalletBalance = null;
+      let latestEarnBalance = 0;
+      const paintBalance = () => {
+        const balance = latestWalletBalance !== null ? latestWalletBalance : latestEarnBalance;
+        if (balanceElement) balanceElement.textContent = "$" + Math.max(0, Number(balance) || 0).toFixed(3);
+      };
+      const stopWallet = onValue(
+        ref(database, `users/${user.uid}/wallet/availableBalance`),
+        (snapshot) => {
+          const val = snapshot.val();
+          latestWalletBalance = val !== null && Number.isFinite(Number(val)) ? Number(val) : null;
+          paintBalance();
+        },
+        (error) => console.error("Could not load wallet balance:", error)
+      );
+      const stopEarn = onValue(
         ref(database, `users/${user.uid}/earnDemo`),
         (snapshot) => {
           const data = snapshot.val() || {};
-          const balance = Math.max(0, Number(data.demoBalance) || 0);
-          if (balanceElement) balanceElement.textContent = "$" + balance.toFixed(3);
+          latestEarnBalance = Math.max(0, Number(data.availableBalance ?? data.demoBalance) || 0);
+          paintBalance();
         },
         (error) => console.error("Could not load earned balance:", error)
       );
+      stopBalanceListener = () => { stopWallet(); stopEarn(); };
     },
     (error) => console.error("Firebase Authentication state error:", error)
   );
