@@ -167,11 +167,11 @@
         <section class="stats-grid" aria-label="Earning summary">
           <article class="stat-card" style="--icon-bg:linear-gradient(135deg,#8a68ff,#5b63ec);--glow:#8a68ff">
             <div class="stat-top"><span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m13 2-3 8H5l6 12 3-8h5L13 2Z"/></svg></span><span class="stat-trend">Today</span></div>
-            <div class="stat-label">Today's Earnings</div><div class="stat-value">$0.000</div><div class="stat-note">Your earnings today</div>
+            <div class="stat-label">Today's Earnings</div><div class="stat-value" id="todayEarnings">$0.000</div><div class="stat-note">Your earnings today</div>
           </article>
           <article class="stat-card" style="--icon-bg:linear-gradient(135deg,#e64cbd,#9a55e8);--glow:#e64cbd">
             <div class="stat-top"><span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 17 6-6 4 4 8-9M15 6h6v6"/></svg></span><span class="stat-trend">Yesterday</span></div>
-            <div class="stat-label">Yesterday's Earnings</div><div class="stat-value">$0.000</div><div class="stat-note">Previous day's total</div>
+            <div class="stat-label">Yesterday's Earnings</div><div class="stat-value" id="yesterdayEarnings">$0.000</div><div class="stat-note">Previous day's total</div>
           </article>
           <article class="stat-card" style="--icon-bg:linear-gradient(135deg,#ff668e,#f05c4f);--glow:#ff668e">
             <div class="stat-top"><span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg></span><span class="stat-trend">All time</span></div>
@@ -228,7 +228,7 @@
   // Firebase connection for Earn Captcha dashboard.
   import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
   import { getAnalytics, isSupported } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-analytics.js";
-  import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
+  import { getDatabase, ref, onValue, set } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
   import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 
   const firebaseConfig = {
@@ -265,7 +265,17 @@
     (error) => console.error("Firebase Realtime Database connection error:", error)
   );
 
-  // Use the signed-in Firebase user's name and sync earned balance from Realtime Database.
+  // Helper to get local date keys (YYYY-MM-DD) for today and yesterday.
+  function getDateKey(offsetDays = 0) {
+    const d = new Date();
+    d.setDate(d.getDate() + offsetDays);
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  }
+
+  // Use the signed-in Firebase user's name and sync earned balance + daily earnings from Realtime Database.
   let stopBalanceListener = null;
   onAuthStateChanged(
     auth,
@@ -280,12 +290,49 @@
       if (nameElement) nameElement.textContent = userName;
 
       const balanceElement = document.getElementById("availableBalance");
+      const todayElement = document.getElementById("todayEarnings");
+      const yesterdayElement = document.getElementById("yesterdayEarnings");
+
+      const todayKey = getDateKey(0);
+      const yesterdayKey = getDateKey(-1);
+
       let latestWalletBalance = null;
       let latestEarnBalance = 0;
-      const paintBalance = () => {
-        const balance = latestWalletBalance !== null ? latestWalletBalance : latestEarnBalance;
-        if (balanceElement) balanceElement.textContent = "$" + Math.max(0, Number(balance) || 0).toFixed(3);
+      let dailyData = {};
+      let lastRecordedBalance = null;
+
+      const paintDaily = () => {
+        const todayAmount = Math.max(0, Number(dailyData[todayKey]) || 0);
+        const yesterdayAmount = Math.max(0, Number(dailyData[yesterdayKey]) || 0);
+        if (todayElement) todayElement.textContent = "$" + todayAmount.toFixed(3);
+        if (yesterdayElement) yesterdayElement.textContent = "$" + yesterdayAmount.toFixed(3);
       };
+
+      const paintBalance = () => {
+        const balance = Math.max(0, Number(latestWalletBalance !== null ? latestWalletBalance : latestEarnBalance) || 0);
+        if (balanceElement) balanceElement.textContent = "$" + balance.toFixed(3);
+
+        // Track increases in balance as today's earnings in Firebase
+        if (lastRecordedBalance !== null && balance > lastRecordedBalance) {
+          const diff = balance - lastRecordedBalance;
+          const updatedToday = Math.max(0, Number(dailyData[todayKey]) || 0) + diff;
+          dailyData[todayKey] = Number(updatedToday.toFixed(6));
+          set(ref(database, `users/${user.uid}/dailyEarnings/${todayKey}`), dailyData[todayKey])
+            .catch((error) => console.error("Could not save today's earning:", error));
+          paintDaily();
+        }
+        lastRecordedBalance = balance;
+      };
+
+      const stopDaily = onValue(
+        ref(database, `users/${user.uid}/dailyEarnings`),
+        (snapshot) => {
+          dailyData = snapshot.val() || {};
+          paintDaily();
+        },
+        (error) => console.error("Could not load daily earnings:", error)
+      );
+
       const stopWallet = onValue(
         ref(database, `users/${user.uid}/wallet/availableBalance`),
         (snapshot) => {
@@ -295,6 +342,7 @@
         },
         (error) => console.error("Could not load wallet balance:", error)
       );
+
       const stopEarn = onValue(
         ref(database, `users/${user.uid}/earnDemo`),
         (snapshot) => {
@@ -304,7 +352,8 @@
         },
         (error) => console.error("Could not load earned balance:", error)
       );
-      stopBalanceListener = () => { stopWallet(); stopEarn(); };
+
+      stopBalanceListener = () => { stopWallet(); stopEarn(); stopDaily(); };
     },
     (error) => console.error("Firebase Authentication state error:", error)
   );
