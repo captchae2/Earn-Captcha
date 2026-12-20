@@ -381,6 +381,25 @@
       captchaState.completedByPackage || {}
     );
 
+    // Show the reward for the next package that will provide a captcha.
+    const plans = getActivePlanSlots();
+
+    const nextPlan = plans.find(plan => {
+      const completed = Number(
+        captchaState.completedByPackage?.[plan.id] || 0
+      );
+
+      return completed < plan.dailyCaptchaLimit;
+    });
+
+    const rewardElement = document.getElementById("rewardPerCaptcha");
+
+    if (rewardElement) {
+      rewardElement.textContent = nextPlan
+        ? `$${Number(nextPlan.rewardPerCaptcha).toString()}`
+        : "$0.000";
+    }
+
     captchaState.dailyLimit = summary.dailyLimit;
     captchaState.completed = summary.completed;
     captchaState.remaining = summary.remaining;
@@ -697,4 +716,4 @@
   });
 </script>
 </body>
-</html> 
+</html>
