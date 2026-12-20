@@ -362,6 +362,7 @@
   let balanceLoaded = false;
   let submitting = false;
   let unsubscribeBalance = null;
+  let unsubscribeEarnBalance = null;
   let unsubscribeHistory = null;
 
   const showError = (message) => {
@@ -415,20 +416,47 @@
       nameInput.value = safeText(profile.fullName || profile.name || user.displayName || '');
     }
 
-    // The withdrawable wallet balance must be maintained by trusted admin/server code.
-    // It is deliberately separate from the browser-only/demo captcha balance.
+    let latestWalletBalance = null;
+    let latestEarnBalance = 0;
+    let walletReady = false;
+    let earnReady = false;
+
+    const paintBalance = () => {
+      if (!walletReady && !earnReady) return;
+      const balance = latestWalletBalance !== null ? latestWalletBalance : latestEarnBalance;
+      availableBalance = Math.max(0, Number(balance) || 0);
+      balanceLoaded = true;
+      balanceElement.textContent = formatUSD(availableBalance);
+    };
+
     const balanceRef = ref(db, `users/${user.uid}/wallet/availableBalance`);
     if (unsubscribeBalance) unsubscribeBalance();
     unsubscribeBalance = onValue(balanceRef, (snapshot) => {
       const value = snapshot.val();
-      availableBalance = Number.isFinite(Number(value)) && value !== null ? Math.max(0, Number(value)) : 0;
-      balanceLoaded = true;
-      balanceElement.textContent = formatUSD(availableBalance);
+      latestWalletBalance = value !== null && Number.isFinite(Number(value)) ? Number(value) : null;
+      walletReady = true;
+      paintBalance();
     }, (error) => {
-      balanceLoaded = false;
-      balanceElement.textContent = 'Unavailable';
-      showError('Could not load your wallet balance. Please refresh or contact support.');
+      walletReady = true;
+      if (!earnReady) {
+        balanceLoaded = false;
+        balanceElement.textContent = 'Unavailable';
+        showError('Could not load your wallet balance. Please refresh or contact support.');
+      }
       console.error('Wallet balance read failed:', error);
+    });
+
+    const earnRef = ref(db, `users/${user.uid}/earnDemo`);
+    if (unsubscribeEarnBalance) unsubscribeEarnBalance();
+    unsubscribeEarnBalance = onValue(earnRef, (snapshot) => {
+      const data = snapshot.val() || {};
+      latestEarnBalance = Math.max(0, Number(data.availableBalance ?? data.demoBalance) || 0);
+      earnReady = true;
+      paintBalance();
+    }, (error) => {
+      earnReady = true;
+      paintBalance();
+      console.error('Earn balance read failed:', error);
     });
 
     const historyRef = ref(db, `withdrawalRequests/${user.uid}`);
@@ -497,21 +525,35 @@
 
     try {
       const debitAmount = Number(amount.toFixed(3));
+      const earnSnapshot = await get(ref(db, `users/${currentUser.uid}/earnDemo`));
+      const earnData = earnSnapshot.exists() ? earnSnapshot.val() : {};
+      const earnBalance = Math.max(0, Number(earnData.availableBalance ?? earnData.demoBalance) || 0);
+
       const balanceTx = await runTransaction(
         ref(db, `users/${currentUser.uid}/wallet/availableBalance`),
         (current) => {
-          const latestBalance = Number(current ?? 0);
-          if (!Number.isFinite(latestBalance) || debitAmount > latestBalance) {
+          const baseBalance = current !== null && Number.isFinite(Number(current))
+            ? Number(current)
+            : earnBalance;
+          if (!Number.isFinite(baseBalance) || debitAmount > baseBalance) {
             return;
           }
-          return Number((latestBalance - debitAmount).toFixed(3));
+          return Number((baseBalance - debitAmount).toFixed(3));
         }
       );
       if (!balanceTx.committed) {
-        const latestBalance = Number(balanceTx.snapshot.val() ?? 0);
+        const latestBalance = Number(balanceTx.snapshot.val() ?? earnBalance);
         availableBalance = Number.isFinite(latestBalance) ? Math.max(0, latestBalance) : 0;
         balanceElement.textContent = formatUSD(availableBalance);
         throw new Error(`Insufficient available balance. Your current balance is ${formatUSD(availableBalance)}.`);
+      }
+
+      const newBalance = Math.max(0, Number(balanceTx.snapshot.val() ?? 0));
+      if (earnSnapshot.exists()) {
+        await runTransaction(
+          ref(db, `users/${currentUser.uid}/earnDemo/availableBalance`),
+          () => newBalance
+        );
       }
 
       const requestRef = push(ref(db, `withdrawalRequests/${currentUser.uid}`));
