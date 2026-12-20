@@ -332,7 +332,7 @@
 <script type="module">
   import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
   import { getAuth, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
-  import { getDatabase, ref, get, onValue, push, set, serverTimestamp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-database.js';
+  import { getDatabase, ref, get, onValue, push, set, runTransaction, serverTimestamp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-database.js';
 
   const firebaseConfig = {
     apiKey: 'AIzaSyBUtcHoQtvwxabQoZrkefieLgezeqMMRls',
@@ -496,11 +496,19 @@
     submitButton.textContent = 'Submitting request...';
 
     try {
-      // Re-read balance immediately before creating the request. Final payout/debit
-      // must still be revalidated atomically by trusted admin/server code.
-      const latestBalanceSnapshot = await get(ref(db, `users/${currentUser.uid}/wallet/availableBalance`));
-      const latestBalance = Number(latestBalanceSnapshot.val() ?? 0);
-      if (!Number.isFinite(latestBalance) || amount > latestBalance) {
+      const debitAmount = Number(amount.toFixed(3));
+      const balanceTx = await runTransaction(
+        ref(db, `users/${currentUser.uid}/wallet/availableBalance`),
+        (current) => {
+          const latestBalance = Number(current ?? 0);
+          if (!Number.isFinite(latestBalance) || debitAmount > latestBalance) {
+            return;
+          }
+          return Number((latestBalance - debitAmount).toFixed(3));
+        }
+      );
+      if (!balanceTx.committed) {
+        const latestBalance = Number(balanceTx.snapshot.val() ?? 0);
         availableBalance = Number.isFinite(latestBalance) ? Math.max(0, latestBalance) : 0;
         balanceElement.textContent = formatUSD(availableBalance);
         throw new Error(`Insufficient available balance. Your current balance is ${formatUSD(availableBalance)}.`);
