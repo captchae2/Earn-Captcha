@@ -226,7 +226,7 @@
   // Firebase connection for Earn Captcha dashboard.
   import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
   import { getAnalytics, isSupported } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-analytics.js";
-  import { getDatabase, ref, onValue, set } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
+  import { getDatabase, ref, onValue, runTransaction } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
   import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 
   const firebaseConfig = {
@@ -260,7 +260,6 @@
     (error) => console.error("Firebase Realtime Database connection error:", error)
   );
 
-  // Local date keys (YYYY-MM-DD) for today, yesterday, and referral bonus timestamps.
   function getDateKey(offsetDays = 0, timestampMs = null) {
     const d = timestampMs !== null ? new Date(timestampMs) : new Date();
     if (timestampMs === null) d.setDate(d.getDate() + offsetDays);
@@ -303,71 +302,75 @@
       let earnLoaded = false;
       let referralStatsLoaded = false;
       let referralBonusesLoaded = false;
+      const creditedBonusIds = new Set();
 
       const paintDaily = (todayAmount, yesterdayAmount) => {
         if (todayElement) todayElement.textContent = "$" + Math.max(0, todayAmount).toFixed(3);
         if (yesterdayElement) yesterdayElement.textContent = "$" + Math.max(0, yesterdayAmount).toFixed(3);
       };
 
-      const computeReferralTotals = () => {
+      const computeReferralTotal = () => {
         let sumAll = 0;
-        let sumToday = 0;
-
         for (const entry of Object.values(referralBonuses || {})) {
           if (!entry || typeof entry !== "object") continue;
-          const bonus = Math.max(0, Number(entry.bonusUSD ?? entry.amount ?? 0) || 0);
-          sumAll += bonus;
-
-          const createdAt = Number(entry.createdAt || entry.timestamp || 0);
-          if (createdAt > 0 && getDateKey(0, createdAt) === todayKey) {
-            sumToday += bonus;
-          }
+          sumAll += Math.max(0, Number(entry.bonusUSD ?? entry.amount ?? 0) || 0);
         }
-
         const statsTotal = referralStats && typeof referralStats === "object"
           ? Number(referralStats.totalReferralEarnings ?? referralStats.totalEarnings)
           : NaN;
+        return Number.isFinite(statsTotal) && statsTotal >= 0 ? statsTotal : sumAll;
+      };
 
-        const totalReferral = Number.isFinite(statsTotal) && statsTotal >= 0
-          ? statsTotal
-          : sumAll;
+      const syncTodayWithNewBonuses = () => {
+        if (!dailyLoaded || !referralBonusesLoaded) return;
+        for (const [bonusId, entry] of Object.entries(referralBonuses || {})) {
+          if (!entry || typeof entry !== "object") continue;
+          if (entry.addedToDailyEarnings === true || creditedBonusIds.has(bonusId)) continue;
+          const createdAt = Number(entry.createdAt || entry.timestamp || 0);
+          if (!createdAt || getDateKey(0, createdAt) !== todayKey) continue;
+          const bonus = Math.max(0, Number(entry.bonusUSD ?? entry.amount ?? 0) || 0);
+          if (bonus <= 0) continue;
 
-        return {
-          totalReferral: Number(totalReferral.toFixed(6)),
-          todayReferral: Number(sumToday.toFixed(6))
-        };
+          creditedBonusIds.add(bonusId);
+          const bonusFlagRef = ref(database, `referralBonuses/${user.uid}/${bonusId}/addedToDailyEarnings`);
+          runTransaction(bonusFlagRef, (current) => {
+            if (current === true) return true;
+            return true;
+          }, { applyLocally: false }).then((res) => {
+            if (!res.committed) return;
+            return runTransaction(
+              ref(database, `users/${user.uid}/dailyEarnings/${todayKey}`),
+              (prev) => Number(((Number(prev ?? 0) || 0) + bonus).toFixed(6)),
+              { applyLocally: false }
+            );
+          }).catch((err) => console.error("Could not add referral bonus to today's earnings:", err));
+        }
       };
 
       const syncAndPaint = () => {
         if (referralStatsLoaded || referralBonusesLoaded) {
-          const { totalReferral } = computeReferralTotals();
+          const totalReferral = computeReferralTotal();
           if (referralTotalElement) {
             referralTotalElement.textContent = "$" + Math.max(0, totalReferral).toFixed(3);
           }
         }
 
+        syncTodayWithNewBonuses();
+
         if (!dailyLoaded || (!walletLoaded && !userBalLoaded && !earnLoaded)) return;
 
-        const candidates = [
-          latestWalletBalance,
-          latestUserBalance,
-          latestEarnBalance
-        ].filter((v) => v !== null && Number.isFinite(Number(v)));
-
-        const totalBalance = Math.max(0, ...candidates.map((v) => Number(v)));
+        const totalBalance = Math.max(
+          0,
+          Number(
+            latestUserBalance !== null
+              ? latestUserBalance
+              : (latestWalletBalance !== null ? latestWalletBalance : latestEarnBalance)
+          ) || 0
+        );
         if (balanceElement) balanceElement.textContent = "$" + totalBalance.toFixed(3);
 
-        const { todayReferral } = computeReferralTotals();
         const yesterdayAmount = Math.max(0, Number(dailyData[yesterdayKey]) || 0);
-        const storedToday = Math.max(0, Number(dailyData[todayKey]) || 0);
-        const todayAmount = Number(Math.max(storedToday, todayReferral).toFixed(6));
-
-        if (todayAmount !== storedToday) {
-          dailyData[todayKey] = todayAmount;
-          set(ref(database, `users/${user.uid}/dailyEarnings/${todayKey}`), todayAmount)
-            .catch((error) => console.error("Could not sync today's earning:", error));
-        }
-
+        const todayAmount = Math.max(0, Number(dailyData[todayKey]) || 0);
         paintDaily(todayAmount, yesterdayAmount);
       };
 
