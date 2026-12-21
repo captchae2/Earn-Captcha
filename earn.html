@@ -471,7 +471,6 @@
       ) {
         completedByPackage = saved.completedByPackage;
       } else if (Number(saved.completedToday) > 0) {
-        // Preserve old free-demo progress.
         completedByPackage = {
           "free-demo": Number(saved.completedToday)
         };
@@ -496,7 +495,6 @@
   }
   async function initialiseMemberState(user){
     currentUser = user;
-    // Listen to all purchased packages for this member.
     if (stopPackagesListener) {
       stopPackagesListener();
     }
@@ -513,7 +511,6 @@
           id
         }));
 
-        // Keep support for an older single-package purchase.
         if (profile.activePackage) {
           memberPackages.push({
             ...profile.activePackage,
@@ -521,7 +518,6 @@
           });
         }
 
-        console.log("Member packages loaded:", memberPackages);
         updateCaptchaStats();
 
         if (firebaseReady && captchaState.remaining > 0 && !currentCaptcha) {
@@ -535,6 +531,7 @@
 
     stateRef = ref(db, `users/${user.uid}/earnDemo`);
     const walletBalanceRef = ref(db, `users/${user.uid}/wallet/availableBalance`);
+    const memberBalanceRef = ref(db, `users/${user.uid}/balance`);
     const day = localDayKey();
     const result = await runTransaction(stateRef, current => {
       const saved = current && typeof current === 'object' ? current : {};
@@ -559,6 +556,10 @@
     });
     const txBalance = Math.max(0, Number(result.snapshot.val()?.availableBalance ?? result.snapshot.val()?.demoBalance) || 0);
     await runTransaction(walletBalanceRef, cur => {
+      const curNum = Number(cur);
+      return Number.isFinite(curNum) && curNum > 0 ? curNum : txBalance;
+    });
+    await runTransaction(memberBalanceRef, cur => {
       const curNum = Number(cur);
       return Number.isFinite(curNum) && curNum > 0 ? curNum : txBalance;
     });
@@ -622,7 +623,6 @@
               ? { ...saved.completedByPackage }
               : {};
 
-          // Preserve progress from the older free demo system.
           if (
             Object.keys(completedByPackage).length === 0 &&
             Number(saved.completedToday) > 0
@@ -634,7 +634,6 @@
 
         const plans = getActivePlanSlots();
 
-        // Use the oldest active package with remaining daily tasks.
         const selectedPlan = plans.find(plan => {
           const completed = Math.max(
             0,
@@ -671,9 +670,30 @@
         setCaptchaFeedback('Your daily captcha limit has been reached.','error');
         return;
       }
-      const updatedBal = Math.max(0, Number(transaction.snapshot.val()?.availableBalance) || 0);
-      await runTransaction(ref(db, `users/${currentUser.uid}/wallet/availableBalance`), () => updatedBal);
-      applyDatabaseState(transaction.snapshot.val());
+
+      // Increment Today's Earnings and single-source-of-truth balance without overwriting.
+      await runTransaction(ref(db, `users/${currentUser.uid}/dailyEarnings/${day}`), cur => {
+        const prev = Number(cur ?? 0);
+        const safePrev = Number.isFinite(prev) ? prev : 0;
+        return Number((safePrev + creditedReward).toFixed(3));
+      }, { applyLocally: false });
+
+      const memberTx = await runTransaction(ref(db, `users/${currentUser.uid}/balance`), cur => {
+        const prev = Number(cur ?? 0);
+        const safePrev = Number.isFinite(prev) ? prev : 0;
+        return Number((safePrev + creditedReward).toFixed(3));
+      }, { applyLocally: false });
+
+      const syncedBalance = Math.max(
+        0,
+        Number(memberTx.snapshot.val() ?? transaction.snapshot.val()?.availableBalance) || 0
+      );
+      await runTransaction(ref(db, `users/${currentUser.uid}/wallet/availableBalance`), () => syncedBalance);
+
+      applyDatabaseState({
+        ...transaction.snapshot.val(),
+        availableBalance: syncedBalance
+      });
       setCaptchaFeedback(
         `Correct! $${creditedReward.toFixed(3)} reward from your ${creditedPlan?.id === "free-demo" ? "free demo" : "premium package"} has been saved.`,
         'success'
