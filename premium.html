@@ -130,7 +130,7 @@
   import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
   import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
   import {
-    getDatabase, ref, onValue, runTransaction, push
+    getDatabase, ref, onValue, runTransaction, push, get
   } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
 
   const firebaseConfig = {
@@ -164,6 +164,7 @@
     640: { dailyCaptchaLimit: 300, rewardPerCaptcha: 0.40 }
   };
   const PACKAGE_DURATION = 30 * 24 * 60 * 60 * 1000;
+  const LEVEL_ONE_REFERRAL_RATE = 0.05;
 
   let signedInUser = null;
   let currentBalance = 0;
@@ -231,7 +232,6 @@
       purchaseId: id
     }));
 
-    // Support an older single-package record already saved in Firebase.
     if (
       profile.activePackage &&
       profile.activePackage.status === "active"
@@ -250,6 +250,85 @@
     profileLoaded = true;
     updatePackageLabels();
     refreshButtons();
+  }
+
+  async function resolveLevelOneReferrerUid(profile, buyerUid) {
+    const rawRef =
+      profile?.referredBy ||
+      profile?.referrerUid ||
+      profile?.invitedBy ||
+      profile?.level1Referrer ||
+      "";
+
+    if (!rawRef || typeof rawRef !== "string") return "";
+
+    const trimmed = rawRef.trim();
+    if (!trimmed || trimmed === buyerUid) return "";
+
+    try {
+      const mappingSnap = await get(ref(database, `referralCodes/${trimmed}`));
+      if (mappingSnap.exists() && typeof mappingSnap.val() === "string") {
+        return mappingSnap.val();
+      }
+    } catch (_) {}
+
+    return trimmed;
+  }
+
+  async function creditLevelOneReferralBonus(referrerUid, amountUSD, buyerUid, purchaseId) {
+    if (!referrerUid || referrerUid === buyerUid) return;
+
+    const bonus = Number((Number(amountUSD) * LEVEL_ONE_REFERRAL_RATE).toFixed(3));
+    if (!Number.isFinite(bonus) || bonus <= 0) return;
+
+    const referrerUserRef = ref(database, `users/${referrerUid}`);
+    const referrerStatsRef = ref(database, `referralStats/${referrerUid}`);
+    const bonusLogRef = ref(database, `referralBonuses/${referrerUid}/${purchaseId}`);
+
+    const existingBonus = await get(bonusLogRef).catch(() => null);
+    if (existingBonus && existingBonus.exists()) return;
+
+    await runTransaction(
+      referrerUserRef,
+      current => {
+        if (!current || typeof current !== "object") return current;
+        const bal = Number(current.balance ?? 0);
+        const safeBal = Number.isFinite(bal) ? bal : 0;
+        return {
+          ...current,
+          balance: Number((safeBal + bonus).toFixed(3))
+        };
+      },
+      { applyLocally: false }
+    );
+
+    await runTransaction(
+      referrerStatsRef,
+      current => {
+        const stats = current && typeof current === "object" ? current : {};
+        const prevEarnings = Number(stats.totalReferralEarnings ?? stats.totalEarnings ?? 0);
+        const safeEarnings = Number.isFinite(prevEarnings) ? prevEarnings : 0;
+        return {
+          ...stats,
+          totalReferralEarnings: Number((safeEarnings + bonus).toFixed(3))
+        };
+      },
+      { applyLocally: false }
+    );
+
+    await runTransaction(
+      bonusLogRef,
+      current => current || {
+        fromUserId: buyerUid,
+        level: 1,
+        rate: LEVEL_ONE_REFERRAL_RATE,
+        depositAmountUSD: Number(amountUSD),
+        bonusUSD: bonus,
+        purchaseId,
+        createdAt: Date.now()
+      },
+      { applyLocally: false }
+    );
   }
 
   async function purchasePackage(button, price) {
@@ -286,7 +365,6 @@
       const uid = signedInUser.uid;
       const memberRef = ref(database, `users/${uid}`);
 
-      // Generate a unique ID for every package purchase.
       const purchaseId = push(
         ref(database, `users/${uid}/activePackages`)
       ).key;
@@ -379,7 +457,17 @@
         );
       }
 
-      renderProfile(result.snapshot.val());
+      const buyerProfile = result.snapshot.val();
+      renderProfile(buyerProfile);
+
+      const referrerUid = await resolveLevelOneReferrerUid(buyerProfile, uid);
+      if (referrerUid) {
+        try {
+          await creditLevelOneReferralBonus(referrerUid, price, uid, purchaseId);
+        } catch (refError) {
+          console.warn("Level 1 referral bonus could not be credited:", refError);
+        }
+      }
 
       showToast(
         `$${price} package activated successfully for 30 days!`
