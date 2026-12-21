@@ -220,8 +220,6 @@
   function setupPop(buttonId,popId){const b=document.getElementById(buttonId),p=document.getElementById(popId);b.addEventListener('click',()=>{document.querySelectorAll('.notice-pop').forEach(x=>{if(x!==p)x.classList.remove('show')});p.classList.toggle('show')});document.addEventListener('click',e=>{if(!b.contains(e.target)&&!p.contains(e.target))p.classList.remove('show')});}
   setupPop('messageBtn','messagePop');setupPop('bellBtn','bellPop');
   let toastTimer;function showToast(message){const el=document.getElementById('toast');el.textContent=message;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),3200);}
-  // Allow dashboard navigation links to follow their href destinations.
-  // Close the mobile sidebar without cancelling the browser's normal navigation.
   document.querySelectorAll('.sidebar a.nav-item').forEach(link=>link.addEventListener('click',()=>closeMenu()));
 </script>
 <script type="module">
@@ -246,17 +244,14 @@
   const database = getDatabase(firebaseApp);
   const auth = getAuth(firebaseApp);
 
-  // Expose initialized services for other dashboard scripts on this page.
   window.earnCaptchaFirebase = { app: firebaseApp, database, auth };
 
-  // Analytics is enabled only in browsers/environments where it is supported.
   isSupported()
     .then((supported) => {
       if (supported) getAnalytics(firebaseApp);
     })
     .catch((error) => console.warn("Firebase Analytics could not start:", error));
 
-  // Listen to Firebase's connection state without reading or changing user data.
   onValue(
     ref(database, ".info/connected"),
     (snapshot) => {
@@ -265,7 +260,7 @@
     (error) => console.error("Firebase Realtime Database connection error:", error)
   );
 
-  // Helper to get local date keys (YYYY-MM-DD) for today and yesterday.
+  // Local date keys (YYYY-MM-DD) for today and yesterday.
   function getDateKey(offsetDays = 0) {
     const d = new Date();
     d.setDate(d.getDate() + offsetDays);
@@ -275,7 +270,6 @@
     return `${year}-${month}-${day}`;
   }
 
-  // Use the signed-in Firebase user's name and sync earned balance + daily earnings from Realtime Database.
   let stopBalanceListener = null;
   onAuthStateChanged(
     auth,
@@ -299,36 +293,67 @@
       let latestWalletBalance = null;
       let latestEarnBalance = 0;
       let dailyData = {};
+      let dailyLoaded = false;
+      let walletLoaded = false;
+      let earnLoaded = false;
       let lastRecordedBalance = null;
 
-      const paintDaily = () => {
-        const todayAmount = Math.max(0, Number(dailyData[todayKey]) || 0);
-        const yesterdayAmount = Math.max(0, Number(dailyData[yesterdayKey]) || 0);
-        if (todayElement) todayElement.textContent = "$" + todayAmount.toFixed(3);
-        if (yesterdayElement) yesterdayElement.textContent = "$" + yesterdayAmount.toFixed(3);
+      const paintDaily = (todayAmount, yesterdayAmount) => {
+        if (todayElement) todayElement.textContent = "$" + Math.max(0, todayAmount).toFixed(3);
+        if (yesterdayElement) yesterdayElement.textContent = "$" + Math.max(0, yesterdayAmount).toFixed(3);
       };
 
-      const paintBalance = () => {
-        const balance = Math.max(0, Number(latestWalletBalance !== null ? latestWalletBalance : latestEarnBalance) || 0);
-        if (balanceElement) balanceElement.textContent = "$" + balance.toFixed(3);
+      const syncAndPaint = () => {
+        if (!dailyLoaded || (!walletLoaded && !earnLoaded)) return;
 
-        // Track increases in balance as today's earnings in Firebase
-        if (lastRecordedBalance !== null && balance > lastRecordedBalance) {
-          const diff = balance - lastRecordedBalance;
-          const updatedToday = Math.max(0, Number(dailyData[todayKey]) || 0) + diff;
-          dailyData[todayKey] = Number(updatedToday.toFixed(6));
-          set(ref(database, `users/${user.uid}/dailyEarnings/${todayKey}`), dailyData[todayKey])
-            .catch((error) => console.error("Could not save today's earning:", error));
-          paintDaily();
+        // Single source of truth for total available balance
+        const totalBalance = Math.max(
+          0,
+          Number(latestWalletBalance !== null ? latestWalletBalance : latestEarnBalance) || 0
+        );
+        if (balanceElement) balanceElement.textContent = "$" + totalBalance.toFixed(3);
+
+        const yesterdayAmount = Math.max(0, Number(dailyData[yesterdayKey]) || 0);
+        let todayAmount = Math.max(0, Number(dailyData[todayKey]) || 0);
+
+        // Sum of all previous days recorded in dailyEarnings (excluding today)
+        let priorDaysTotal = 0;
+        for (const [key, val] of Object.entries(dailyData)) {
+          if (key !== todayKey) {
+            priorDaysTotal += Math.max(0, Number(val) || 0);
+          }
         }
-        lastRecordedBalance = balance;
+
+        // Expected today's earning = Total Balance minus previous days' total
+        const expectedToday = Math.max(0, Number((totalBalance - priorDaysTotal).toFixed(6)));
+
+        if (lastRecordedBalance === null) {
+          // On initial load: if today's stored earning doesn't match totalBalance - priorDaysTotal, fix it
+          if (expectedToday > todayAmount || (priorDaysTotal === 0 && totalBalance !== todayAmount)) {
+            todayAmount = expectedToday;
+            dailyData[todayKey] = todayAmount;
+            set(ref(database, `users/${user.uid}/dailyEarnings/${todayKey}`), todayAmount)
+              .catch((error) => console.error("Could not sync today's earning:", error));
+          }
+        } else if (totalBalance > lastRecordedBalance) {
+          // Live earning added while tab is open
+          const diff = totalBalance - lastRecordedBalance;
+          todayAmount = Number((todayAmount + diff).toFixed(6));
+          dailyData[todayKey] = todayAmount;
+          set(ref(database, `users/${user.uid}/dailyEarnings/${todayKey}`), todayAmount)
+            .catch((error) => console.error("Could not save today's earning:", error));
+        }
+
+        lastRecordedBalance = totalBalance;
+        paintDaily(todayAmount, yesterdayAmount);
       };
 
       const stopDaily = onValue(
         ref(database, `users/${user.uid}/dailyEarnings`),
         (snapshot) => {
           dailyData = snapshot.val() || {};
-          paintDaily();
+          dailyLoaded = true;
+          syncAndPaint();
         },
         (error) => console.error("Could not load daily earnings:", error)
       );
@@ -338,7 +363,8 @@
         (snapshot) => {
           const val = snapshot.val();
           latestWalletBalance = val !== null && Number.isFinite(Number(val)) ? Number(val) : null;
-          paintBalance();
+          walletLoaded = true;
+          syncAndPaint();
         },
         (error) => console.error("Could not load wallet balance:", error)
       );
@@ -348,7 +374,8 @@
         (snapshot) => {
           const data = snapshot.val() || {};
           latestEarnBalance = Math.max(0, Number(data.availableBalance ?? data.demoBalance) || 0);
-          paintBalance();
+          earnLoaded = true;
+          syncAndPaint();
         },
         (error) => console.error("Could not load earned balance:", error)
       );
@@ -358,7 +385,6 @@
     (error) => console.error("Firebase Authentication state error:", error)
   );
 
-  // Connect the existing Sign out link to Firebase Authentication.
   document.getElementById("signOut")?.addEventListener("click", async (event) => {
     event.preventDefault();
     try {
