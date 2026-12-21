@@ -93,7 +93,6 @@
     import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
     import { getDatabase, ref, get, onValue, update, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
 
-    // Same Firebase project configuration used by the supplied dashboard.html and index.html.
     const firebaseConfig = {
       apiKey: "AIzaSyBUtcHoQtvwxabQoZrkefieLgezeqMMRls",
       authDomain: "earn-captcha-4b5c1.firebaseapp.com",
@@ -105,15 +104,15 @@
       measurementId: "G-MDK1XDE2QT"
     };
 
-    // Change these three paths if your existing Firebase database uses different names.
     const DB_PATHS = {
       users: "users",
       deposits: "depositRequests",
       withdrawals: "withdrawalRequests"
     };
+    const LEVEL_ONE_REFERRAL_RATE = 0.05;
+
     const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
     const auth = getAuth(app);
-    // Connect explicitly to this project's Asia-Southeast1 Realtime Database instance.
     const db = getDatabase(app, firebaseConfig.databaseURL);
 
     const $ = (id) => document.getElementById(id);
@@ -190,6 +189,88 @@
         const state = statusOf(value);
         return state === "pending" || state === "processing";
       }).sort((a, b) => Number(b[1]?.createdAt || b[1]?.timestamp || 0) - Number(a[1]?.createdAt || a[1]?.timestamp || 0));
+    }
+
+    async function resolveLevelOneReferrerUid(memberData, requestRecord, buyerUid) {
+      const rawRef =
+        requestRecord?.referredBy ||
+        requestRecord?.referrerUid ||
+        memberData?.referredBy ||
+        memberData?.referrerUid ||
+        memberData?.invitedBy ||
+        memberData?.level1Referrer ||
+        "";
+
+      if (!rawRef || typeof rawRef !== "string") return "";
+      const trimmed = rawRef.trim();
+      if (!trimmed || trimmed === buyerUid) return "";
+
+      try {
+        const mapSnap = await get(ref(db, `referralCodes/${trimmed}`));
+        if (mapSnap.exists() && typeof mapSnap.val() === "string") {
+          return mapSnap.val();
+        }
+      } catch (_) {}
+
+      return trimmed;
+    }
+
+    async function creditLevelOneReferralBonus(referrerUid, amountUSD, buyerUid, ledgerId) {
+      if (!referrerUid || referrerUid === buyerUid) return false;
+      const bonus = Number((Number(amountUSD) * LEVEL_ONE_REFERRAL_RATE).toFixed(3));
+      if (!Number.isFinite(bonus) || bonus <= 0) return false;
+
+      const bonusKey = `deposit_${ledgerId}`;
+      const bonusLogRef = ref(db, `referralBonuses/${referrerUid}/${bonusKey}`);
+      const existing = await get(bonusLogRef).catch(() => null);
+      if (existing && existing.exists()) return false;
+
+      const referrerRef = ref(db, `${DB_PATHS.users}/${referrerUid}`);
+      const referrerSnap = await get(referrerRef).catch(() => null);
+      if (!referrerSnap || !referrerSnap.exists()) return false;
+
+      const referrerFromGet = referrerSnap.val();
+      let usedFallback = false;
+
+      await runTransaction(referrerRef, (current) => {
+        let data = current;
+        if (data === null && !usedFallback) {
+          usedFallback = true;
+          data = referrerFromGet;
+        }
+        if (!data || typeof data !== "object") return data;
+        const key = Object.prototype.hasOwnProperty.call(data, "balance") ? "balance" : "balance";
+        const bal = Number(data[key] ?? 0);
+        const safeBal = Number.isFinite(bal) ? bal : 0;
+        return {
+          ...data,
+          [key]: Number((safeBal + bonus).toFixed(3)),
+          balanceUpdatedAt: Date.now()
+        };
+      }, { applyLocally: false });
+
+      await runTransaction(ref(db, `referralStats/${referrerUid}`), (current) => {
+        const stats = current && typeof current === "object" ? current : {};
+        const prev = Number(stats.totalReferralEarnings ?? stats.totalEarnings ?? 0);
+        const safePrev = Number.isFinite(prev) ? prev : 0;
+        return {
+          ...stats,
+          totalReferralEarnings: Number((safePrev + bonus).toFixed(3))
+        };
+      }, { applyLocally: false });
+
+      await runTransaction(bonusLogRef, (current) => current || {
+        fromUserId: buyerUid,
+        level: 1,
+        rate: LEVEL_ONE_REFERRAL_RATE,
+        depositAmountUSD: Number(amountUSD),
+        bonusUSD: bonus,
+        depositId: ledgerId,
+        creditedByAdmin: currentAdmin.uid,
+        createdAt: Date.now()
+      }, { applyLocally: false });
+
+      return true;
     }
 
     function addReceiptPreview(card, receipt) {
@@ -373,7 +454,6 @@
         const currentState = statusOf(request);
         const effectiveDecision = currentState === "processing" ? (request.processingDecision || decision) : decision;
         const uid = requestUid(request) || uidHint;
-        // Deposit packageUSD is the member's USD credit. amountPKR is only the local payment amount.
         const amount = type === "deposit" ? asAmount(request.packageUSD) : requestAmount(request);
         const ledgerId = type === "deposit" ? (request.depositId || depositId) : id;
         if (!uid) throw new Error("This request has no UID. Check its record before reviewing it.");
@@ -387,8 +467,6 @@
         }
 
         const memberRef = ref(db, `${DB_PATHS.users}/${uid}`);
-
-        // Load the member record before starting the balance transaction.
         const memberSnapshot = await get(memberRef);
 
         if (!memberSnapshot.exists()) {
@@ -406,9 +484,6 @@
           alreadyApplied = false;
 
           let memberData = current;
-
-          // Firebase may initially provide null because the record
-          // has not yet been loaded into the transaction's local cache.
           if (memberData === null && !usedSnapshotFallback) {
             usedSnapshotFallback = true;
             memberData = memberFromGet;
@@ -420,8 +495,6 @@
           }
 
           const ledger = memberData[ledgerKey] || {};
-
-          // Prevent crediting the same deposit more than once.
           if (ledger[ledgerId]) {
             alreadyApplied = true;
             return memberData;
@@ -442,7 +515,6 @@
             : "balance";
 
           const balance = Number(memberData[balanceKey] ?? 0);
-
           if (!Number.isFinite(balance) || balance < 0) {
             transactionProblem = "Member balance is not valid.";
             return;
@@ -474,8 +546,31 @@
         }, { applyLocally: false });
 
         if (!result.committed && !alreadyApplied) throw new Error(transactionProblem || "Could not update this member balance.");
-        await update(requestRef, { status: "approved", reviewedAt: serverTimestamp(), reviewedBy: currentAdmin.uid, processingAt: null, processingBy: null, processingDecision: null, balanceApplied: true });
-        toast(`${type === "deposit" ? "Deposit approved and balance credited" : "Withdrawal approved and balance deducted"}${alreadyApplied ? " (already applied once)" : ""}.`);
+
+        let referralBonusCredited = false;
+        if (type === "deposit" && !alreadyApplied) {
+          const buyerData = result.snapshot.exists() ? result.snapshot.val() : memberFromGet;
+          const referrerUid = await resolveLevelOneReferrerUid(buyerData, request, uid);
+          if (referrerUid) {
+            try {
+              referralBonusCredited = await creditLevelOneReferralBonus(referrerUid, amount, uid, ledgerId);
+            } catch (refErr) {
+              console.warn("Level 1 referral bonus credit failed:", refErr);
+            }
+          }
+        }
+
+        await update(requestRef, {
+          status: "approved",
+          reviewedAt: serverTimestamp(),
+          reviewedBy: currentAdmin.uid,
+          processingAt: null,
+          processingBy: null,
+          processingDecision: null,
+          balanceApplied: true,
+          ...(type === "deposit" ? { level1ReferralBonusApplied: referralBonusCredited } : {})
+        });
+        toast(`${type === "deposit" ? "Deposit approved and balance credited" : "Withdrawal approved and balance deducted"}${alreadyApplied ? " (already applied once)" : referralBonusCredited ? " (+5% L1 referral bonus)" : ""}.`);
       } catch (error) {
         await releaseRequest(requestRef, error.message);
         toast(error.message || "Could not process this request.", true);
