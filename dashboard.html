@@ -294,6 +294,8 @@
       let latestWalletBalance = null;
       let latestUserBalance = null;
       let latestEarnBalance = 0;
+      let latestTotalDeposited = null;
+      let depositHistorySum = 0;
       let dailyData = {};
       let referralStats = null;
       let referralBonuses = {};
@@ -301,6 +303,8 @@
       let walletLoaded = false;
       let userBalLoaded = false;
       let earnLoaded = false;
+      let depositsLoaded = false;
+      let depositHistoryLoaded = false;
       let referralStatsLoaded = false;
       let referralBonusesLoaded = false;
       const creditedBonusIds = new Set();
@@ -321,72 +325,6 @@
           : NaN;
         return Number.isFinite(statsTotal) && statsTotal >= 0 ? statsTotal : sumAll;
       };
-
-      const parseDepositValue = (val) => {
-        if (val == null) return 0;
-        if (typeof val === "number") return Math.max(0, Number.isFinite(val) ? val : 0);
-        if (typeof val === "string") {
-          const parsed = Number(val.replace(/[^0-9.-]/g, ""));
-          return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
-        }
-        if (typeof val === "object") {
-          for (const key of ["totalDeposited", "lifetimeDeposits", "totalDeposit", "depositsTotal", "total"]) {
-            if (val[key] !== undefined && val[key] !== null && typeof val[key] !== "object") {
-              const direct = parseDepositValue(val[key]);
-              if (direct > 0) return direct;
-            }
-          }
-          let total = 0;
-          for (const entry of Object.values(val)) {
-            if (typeof entry === "number" || typeof entry === "string") {
-              total += parseDepositValue(entry);
-            } else if (entry && typeof entry === "object") {
-              const status = String(entry.status || entry.state || "").toLowerCase();
-              if (status && ["rejected", "failed", "cancelled", "canceled", "declined"].includes(status)) continue;
-              const amt = Number(entry.amountUSD ?? entry.amount ?? entry.deposit ?? entry.usd ?? 0);
-              if (Number.isFinite(amt) && amt > 0) total += amt;
-            }
-          }
-          return total;
-        }
-        return 0;
-      };
-
-      const depositPaths = [
-        `users/${user.uid}/deposits`,
-        `deposits/${user.uid}`,
-        `users/${user.uid}/wallet/totalDeposited`,
-        `users/${user.uid}/totalDeposited`,
-        `users/${user.uid}/lifetimeDeposits`
-      ];
-      const depositByPath = new Map();
-
-      const paintDeposits = () => {
-        let chosen = 0;
-        let sourcePath = "";
-        for (const path of depositPaths) {
-          const amount = depositByPath.get(path) || 0;
-          if (amount > chosen) {
-            chosen = amount;
-            sourcePath = path;
-          }
-        }
-        if (depositElement) depositElement.textContent = "$" + chosen.toFixed(3);
-        if (sourcePath) {
-          console.info("Lifetime deposits loaded from:", sourcePath, chosen);
-        }
-      };
-
-      const stopDeposits = depositPaths.map((path) =>
-        onValue(
-          ref(database, path),
-          (snapshot) => {
-            depositByPath.set(path, parseDepositValue(snapshot.val()));
-            paintDeposits();
-          },
-          (error) => console.warn(`Could not load deposits from ${path}:`, error)
-        )
-      );
 
       const syncTodayWithNewBonuses = () => {
         if (!dailyLoaded || !referralBonusesLoaded) return;
@@ -422,6 +360,16 @@
           }
         }
 
+        if (depositsLoaded || depositHistoryLoaded) {
+          const lifetimeDeposit = Math.max(
+            0,
+            latestTotalDeposited !== null ? latestTotalDeposited : depositHistorySum
+          );
+          if (depositElement) {
+            depositElement.textContent = "$" + lifetimeDeposit.toFixed(3);
+          }
+        }
+
         syncTodayWithNewBonuses();
 
         if (!dailyLoaded || (!walletLoaded && !userBalLoaded && !earnLoaded)) return;
@@ -440,6 +388,36 @@
         const todayAmount = Math.max(0, Number(dailyData[todayKey]) || 0);
         paintDaily(todayAmount, yesterdayAmount);
       };
+
+      const stopTotalDeposited = onValue(
+        ref(database, `users/${user.uid}/totalDeposited`),
+        (snapshot) => {
+          const val = snapshot.val();
+          latestTotalDeposited = val !== null && Number.isFinite(Number(val)) ? Number(val) : null;
+          depositsLoaded = true;
+          syncAndPaint();
+        },
+        (error) => console.error("Could not load total deposited:", error)
+      );
+
+      const stopDepositHistory = onValue(
+        ref(database, `users/${user.uid}/deposits`),
+        (snapshot) => {
+          const list = snapshot.val() || {};
+          let sum = 0;
+          for (const entry of Object.values(list)) {
+            if (!entry || typeof entry !== "object") continue;
+            const status = String(entry.status || "approved").toLowerCase();
+            if (status === "approved" || status === "completed" || status === "success") {
+              sum += Math.max(0, Number(entry.amount ?? entry.amountUSD ?? 0) || 0);
+            }
+          }
+          depositHistorySum = sum;
+          depositHistoryLoaded = true;
+          syncAndPaint();
+        },
+        (error) => console.error("Could not load deposits history:", error)
+      );
 
       const stopDaily = onValue(
         ref(database, `users/${user.uid}/dailyEarnings`),
@@ -505,13 +483,14 @@
       );
 
       stopBalanceListener = () => {
+        stopTotalDeposited();
+        stopDepositHistory();
         stopWallet();
         stopUserBal();
         stopEarn();
         stopDaily();
         stopReferralStats();
         stopReferralBonuses();
-        stopDeposits.forEach((unsubscribe) => unsubscribe());
       };
     },
     (error) => console.error("Firebase Authentication state error:", error)
