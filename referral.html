@@ -319,41 +319,25 @@
   const byId = id => document.getElementById(id);
   const formatMoney = value => '$' + (Number.isFinite(Number(value)) ? Number(value) : 0).toFixed(3);
 
-  async function ensureReferralCode(user) {
-    const userCodeRef = ref(db, `users/${user.uid}/referralCode`);
-    const existingCodeSnap = await get(userCodeRef);
-    const existingCode = existingCodeSnap.exists() ? String(existingCodeSnap.val()) : '';
-
-    const candidates = [];
-    if (existingCode) candidates.push(existingCode);
-    const cleanUid = user.uid.replace(/[^a-zA-Z0-9_-]/g, '').toUpperCase();
-    [10, 12, 16, 20, cleanUid.length].forEach(length => {
-      const candidate = 'EC' + cleanUid.slice(0, Math.max(8, length));
-      if (candidate && !candidates.includes(candidate)) candidates.push(candidate);
-    });
-
-    for (const code of candidates) {
-      const mappingRef = ref(db, `referralCodes/${code}`);
-      let mappingSnap = await get(mappingRef);
-      if (!mappingSnap.exists()) {
-        try { await set(mappingRef, user.uid); } catch (_) { /* Check mapping below; another tab may have created it. */ }
-        mappingSnap = await get(mappingRef);
-      }
-      if (mappingSnap.exists() && mappingSnap.val() === user.uid) {
-        if (existingCode !== code) await set(userCodeRef, code);
-        return code;
-      }
-    }
-    throw new Error('Could not reserve a unique referral code. Check your Realtime Database rules.');
+  async function ensureUidReferralMapping(user) {
+    const uidCode = user.uid;
+    await Promise.all([
+      set(ref(db, `users/${user.uid}/referralCode`), uidCode).catch(() => {}),
+      set(ref(db, `referralCodes/${uidCode}`), user.uid).catch(() => {})
+    ]);
+    return uidCode;
   }
 
-  function renderReferralStats(value) {
-    const stats = value || {};
-    const levelOne = Number(stats.levelOneCount ?? stats.level1Count ?? 0);
-    const levelTwo = Number(stats.levelTwoCount ?? stats.level2Count ?? 0);
-    const earnings = Number(stats.totalReferralEarnings ?? stats.totalEarnings ?? 0);
-    byId('levelOneCount').textContent = Number.isFinite(levelOne) ? String(levelOne) : '0';
-    byId('levelTwoCount').textContent = Number.isFinite(levelTwo) ? String(levelTwo) : '0';
+  let statsObj = { levelOneCount: 0, levelTwoCount: 0, totalReferralEarnings: 0 };
+  let level1ListCount = null;
+  let level2ListCount = null;
+
+  function renderReferralStats() {
+    const l1 = level1ListCount !== null ? level1ListCount : Number(statsObj.levelOneCount ?? statsObj.level1Count ?? 0);
+    const l2 = level2ListCount !== null ? level2ListCount : Number(statsObj.levelTwoCount ?? statsObj.level2Count ?? 0);
+    const earnings = Number(statsObj.totalReferralEarnings ?? statsObj.totalEarnings ?? 0);
+    byId('levelOneCount').textContent = Number.isFinite(l1) ? String(l1) : '0';
+    byId('levelTwoCount').textContent = Number.isFinite(l2) ? String(l2) : '0';
     byId('totalReferralEarnings').textContent = formatMoney(earnings);
   }
 
@@ -363,29 +347,41 @@
       return;
     }
 
-    byId('refCodeStatus').textContent = '(creating your code...)';
+    byId('refCodeStatus').textContent = '(linking your UID...)';
     try {
-      const code = await ensureReferralCode(user);
-      byId('refCode').textContent = code;
+      const uidCode = await ensureUidReferralMapping(user);
+      byId('refCode').textContent = uidCode;
       const shareUrl = new URL('register.html', window.location.href);
-      shareUrl.searchParams.set('ref', code);
+      shareUrl.searchParams.set('ref', uidCode);
       byId('referralLink').value = shareUrl.href;
-      byId('refCodeStatus').textContent = '(your unique code)';
-      byId('referralFooterNote').textContent = 'Referral data is linked to your signed-in account and updates when verified statistics are written to Firebase.';
+      byId('refCodeStatus').textContent = '(your UID referral link)';
+      byId('referralFooterNote').textContent = 'Referral link uses your Firebase UID and counts members registered through it.';
     } catch (error) {
-      console.error('Referral code setup failed:', error);
-      byId('refCode').textContent = 'Unavailable';
-      byId('refCodeStatus').textContent = '(setup required)';
-      byId('referralLink').value = '';
-      showToast('Referral code could not be created. Check Firebase Database Rules.');
-      byId('referralFooterNote').textContent = 'Referral code setup failed. Please check your Firebase Realtime Database rules.';
+      console.error('Referral UID setup failed:', error);
+      byId('refCode').textContent = user.uid;
+      const shareUrl = new URL('register.html', window.location.href);
+      shareUrl.searchParams.set('ref', user.uid);
+      byId('referralLink').value = shareUrl.href;
+      byId('refCodeStatus').textContent = '(UID active)';
     }
 
     onValue(ref(db, `referralStats/${user.uid}`), snapshot => {
-      renderReferralStats(snapshot.val());
+      statsObj = snapshot.val() || {};
+      renderReferralStats();
     }, error => {
       console.error('Referral stats could not be loaded:', error);
-      showToast('Referral statistics could not be loaded. Check database read rules.');
+    });
+
+    onValue(ref(db, `users/${user.uid}/referrals/level1`), snapshot => {
+      const val = snapshot.val();
+      level1ListCount = val && typeof val === 'object' ? Object.keys(val).length : null;
+      renderReferralStats();
+    });
+
+    onValue(ref(db, `users/${user.uid}/referrals/level2`), snapshot => {
+      const val = snapshot.val();
+      level2ListCount = val && typeof val === 'object' ? Object.keys(val).length : null;
+      renderReferralStats();
     });
   });
 
