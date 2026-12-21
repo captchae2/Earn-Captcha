@@ -249,6 +249,22 @@
         };
       }, { applyLocally: false });
 
+      // Sync wallet availableBalance so dashboard Available Balance reflects the referral bonus.
+      await runTransaction(ref(db, `${DB_PATHS.users}/${referrerUid}/wallet/availableBalance`), (current) => {
+        const prev = Number(current ?? 0);
+        const safePrev = Number.isFinite(prev) ? prev : 0;
+        return Number((safePrev + bonus).toFixed(3));
+      }, { applyLocally: false });
+
+      // Sync today's earnings so dashboard Today's Earnings includes today's referral bonus.
+      const d = new Date();
+      const todayKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      await runTransaction(ref(db, `${DB_PATHS.users}/${referrerUid}/dailyEarnings/${todayKey}`), (current) => {
+        const prev = Number(current ?? 0);
+        const safePrev = Number.isFinite(prev) ? prev : 0;
+        return Number((safePrev + bonus).toFixed(3));
+      }, { applyLocally: false });
+
       await runTransaction(ref(db, `referralStats/${referrerUid}`), (current) => {
         const stats = current && typeof current === "object" ? current : {};
         const prev = Number(stats.totalReferralEarnings ?? stats.totalEarnings ?? 0);
@@ -712,3 +728,4 @@
   </script>
 </body>
 </html>
+```[cite: 5]
