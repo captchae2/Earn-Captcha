@@ -296,6 +296,7 @@
       let latestEarnBalance = 0;
       let latestTotalDeposited = null;
       let depositHistorySum = 0;
+      let depositRequestsSum = 0;
       let dailyData = {};
       let referralStats = null;
       let referralBonuses = {};
@@ -305,6 +306,7 @@
       let earnLoaded = false;
       let depositsLoaded = false;
       let depositHistoryLoaded = false;
+      let depositRequestsLoaded = false;
       let referralStatsLoaded = false;
       let referralBonusesLoaded = false;
       const creditedBonusIds = new Set();
@@ -360,10 +362,12 @@
           }
         }
 
-        if (depositsLoaded || depositHistoryLoaded) {
+        if (depositsLoaded || depositHistoryLoaded || depositRequestsLoaded) {
           const lifetimeDeposit = Math.max(
             0,
-            latestTotalDeposited !== null ? latestTotalDeposited : depositHistorySum
+            latestTotalDeposited !== null
+              ? latestTotalDeposited
+              : Math.max(depositRequestsSum, depositHistorySum)
           );
           if (depositElement) {
             depositElement.textContent = "$" + lifetimeDeposit.toFixed(3);
@@ -408,8 +412,8 @@
           for (const entry of Object.values(list)) {
             if (!entry || typeof entry !== "object") continue;
             const status = String(entry.status || "approved").toLowerCase();
-            if (status === "approved" || status === "completed" || status === "success") {
-              sum += Math.max(0, Number(entry.amount ?? entry.amountUSD ?? 0) || 0);
+            if (["approved", "completed", "confirmed", "paid", "success"].includes(status)) {
+              sum += Math.max(0, Number(entry.amount ?? entry.amountUSD ?? entry.packageUSD ?? 0) || 0);
             }
           }
           depositHistorySum = sum;
@@ -417,6 +421,25 @@
           syncAndPaint();
         },
         (error) => console.error("Could not load deposits history:", error)
+      );
+
+      const stopDepositRequests = onValue(
+        ref(database, `depositRequests/${user.uid}`),
+        (snapshot) => {
+          const list = snapshot.val() || {};
+          let sum = 0;
+          for (const entry of Object.values(list)) {
+            if (!entry || typeof entry !== "object") continue;
+            const status = String(entry.status || "").toLowerCase();
+            if (["approved", "completed", "confirmed", "paid", "success"].includes(status)) {
+              sum += Math.max(0, Number(entry.packageUSD ?? entry.amountUSD ?? entry.amount ?? 0) || 0);
+            }
+          }
+          depositRequestsSum = sum;
+          depositRequestsLoaded = true;
+          syncAndPaint();
+        },
+        (error) => console.error("Could not load deposit requests:", error)
       );
 
       const stopDaily = onValue(
@@ -485,6 +508,7 @@
       stopBalanceListener = () => {
         stopTotalDeposited();
         stopDepositHistory();
+        stopDepositRequests();
         stopWallet();
         stopUserBal();
         stopEarn();
