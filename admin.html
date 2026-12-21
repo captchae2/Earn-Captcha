@@ -249,14 +249,7 @@
         };
       }, { applyLocally: false });
 
-      // Sync wallet availableBalance so dashboard Available Balance reflects the referral bonus.
-      await runTransaction(ref(db, `${DB_PATHS.users}/${referrerUid}/wallet/availableBalance`), (current) => {
-        const prev = Number(current ?? 0);
-        const safePrev = Number.isFinite(prev) ? prev : 0;
-        return Number((safePrev + bonus).toFixed(3));
-      }, { applyLocally: false });
-
-      // Sync today's earnings so dashboard Today's Earnings includes today's referral bonus.
+      // Add referral bonus to referrer's today's earnings so Today's Earnings reflects it immediately.
       const d = new Date();
       const todayKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
       await runTransaction(ref(db, `${DB_PATHS.users}/${referrerUid}/dailyEarnings/${todayKey}`), (current) => {
@@ -283,6 +276,7 @@
         bonusUSD: bonus,
         depositId: ledgerId,
         creditedByAdmin: currentAdmin.uid,
+        addedToDailyEarnings: true,
         createdAt: Date.now()
       }, { applyLocally: false });
 
@@ -728,4 +722,4 @@
   </script>
 </body>
 </html>
-```[cite: 5]
+```[cite: 7]
