@@ -175,7 +175,7 @@
           </article>
           <article class="stat-card" style="--icon-bg:linear-gradient(135deg,#ff668e,#f05c4f);--glow:#ff668e">
             <div class="stat-top"><span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg></span><span class="stat-trend">All time</span></div>
-            <div class="stat-label">Total Referral Earnings</div><div class="stat-value">$0.000</div><div class="stat-note">Earned from your referrals</div>
+            <div class="stat-label">Total Referral Earnings</div><div class="stat-value" id="totalReferralEarnings">$0.000</div><div class="stat-note">Earned from your referrals</div>
           </article>
           <article class="stat-card" style="--icon-bg:linear-gradient(135deg,#09c99c,#079c83);--glow:#09c99c">
             <div class="stat-top"><span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6.5A2.5 2.5 0 0 1 5.5 4H20v16H5.5A2.5 2.5 0 0 1 3 17.5v-11Z"/><path d="M3 7h17M16 13h4M17 13v.01"/></svg></span><span class="stat-trend">Wallet</span></div>
@@ -260,10 +260,10 @@
     (error) => console.error("Firebase Realtime Database connection error:", error)
   );
 
-  // Local date keys (YYYY-MM-DD) for today and yesterday.
-  function getDateKey(offsetDays = 0) {
-    const d = new Date();
-    d.setDate(d.getDate() + offsetDays);
+  // Local date keys (YYYY-MM-DD) for today, yesterday, and referral bonus timestamps.
+  function getDateKey(offsetDays = 0, timestampMs = null) {
+    const d = timestampMs !== null ? new Date(timestampMs) : new Date();
+    if (timestampMs === null) d.setDate(d.getDate() + offsetDays);
     const year = d.getFullYear();
     const month = String(d.getMonth() + 1).padStart(2, "0");
     const day = String(d.getDate()).padStart(2, "0");
@@ -286,6 +286,7 @@
       const balanceElement = document.getElementById("availableBalance");
       const todayElement = document.getElementById("todayEarnings");
       const yesterdayElement = document.getElementById("yesterdayEarnings");
+      const referralTotalElement = document.getElementById("totalReferralEarnings");
 
       const todayKey = getDateKey(0);
       const yesterdayKey = getDateKey(-1);
@@ -293,9 +294,13 @@
       let latestWalletBalance = null;
       let latestEarnBalance = 0;
       let dailyData = {};
+      let referralStats = null;
+      let referralBonuses = {};
       let dailyLoaded = false;
       let walletLoaded = false;
       let earnLoaded = false;
+      let referralStatsLoaded = false;
+      let referralBonusesLoaded = false;
       let lastRecordedBalance = null;
 
       const paintDaily = (todayAmount, yesterdayAmount) => {
@@ -303,7 +308,43 @@
         if (yesterdayElement) yesterdayElement.textContent = "$" + Math.max(0, yesterdayAmount).toFixed(3);
       };
 
+      const computeReferralTotals = () => {
+        let sumAll = 0;
+        let sumToday = 0;
+
+        for (const entry of Object.values(referralBonuses || {})) {
+          if (!entry || typeof entry !== "object") continue;
+          const bonus = Math.max(0, Number(entry.bonusUSD ?? entry.amount ?? 0) || 0);
+          sumAll += bonus;
+
+          const createdAt = Number(entry.createdAt || entry.timestamp || 0);
+          if (createdAt > 0 && getDateKey(0, createdAt) === todayKey) {
+            sumToday += bonus;
+          }
+        }
+
+        const statsTotal = referralStats && typeof referralStats === "object"
+          ? Number(referralStats.totalReferralEarnings ?? referralStats.totalEarnings)
+          : NaN;
+
+        const totalReferral = Number.isFinite(statsTotal) && statsTotal >= 0
+          ? statsTotal
+          : sumAll;
+
+        return {
+          totalReferral: Number(totalReferral.toFixed(6)),
+          todayReferral: Number(sumToday.toFixed(6))
+        };
+      };
+
       const syncAndPaint = () => {
+        if (referralStatsLoaded || referralBonusesLoaded) {
+          const { totalReferral } = computeReferralTotals();
+          if (referralTotalElement) {
+            referralTotalElement.textContent = "$" + Math.max(0, totalReferral).toFixed(3);
+          }
+        }
+
         if (!dailyLoaded || (!walletLoaded && !earnLoaded)) return;
 
         // Single source of truth for total available balance
@@ -313,6 +354,7 @@
         );
         if (balanceElement) balanceElement.textContent = "$" + totalBalance.toFixed(3);
 
+        const { todayReferral } = computeReferralTotals();
         const yesterdayAmount = Math.max(0, Number(dailyData[yesterdayKey]) || 0);
         let todayAmount = Math.max(0, Number(dailyData[todayKey]) || 0);
 
@@ -328,9 +370,9 @@
         const expectedToday = Math.max(0, Number((totalBalance - priorDaysTotal).toFixed(6)));
 
         if (lastRecordedBalance === null) {
-          // On initial load: if today's stored earning doesn't match totalBalance - priorDaysTotal, fix it
-          if (expectedToday > todayAmount || (priorDaysTotal === 0 && totalBalance !== todayAmount)) {
-            todayAmount = expectedToday;
+          const combinedToday = Number(Math.max(expectedToday, todayAmount + todayReferral).toFixed(6));
+          if (combinedToday !== todayAmount) {
+            todayAmount = combinedToday;
             dailyData[todayKey] = todayAmount;
             set(ref(database, `users/${user.uid}/dailyEarnings/${todayKey}`), todayAmount)
               .catch((error) => console.error("Could not sync today's earning:", error));
@@ -380,7 +422,33 @@
         (error) => console.error("Could not load earned balance:", error)
       );
 
-      stopBalanceListener = () => { stopWallet(); stopEarn(); stopDaily(); };
+      const stopReferralStats = onValue(
+        ref(database, `referralStats/${user.uid}`),
+        (snapshot) => {
+          referralStats = snapshot.val();
+          referralStatsLoaded = true;
+          syncAndPaint();
+        },
+        (error) => console.error("Could not load referral stats:", error)
+      );
+
+      const stopReferralBonuses = onValue(
+        ref(database, `referralBonuses/${user.uid}`),
+        (snapshot) => {
+          referralBonuses = snapshot.val() || {};
+          referralBonusesLoaded = true;
+          syncAndPaint();
+        },
+        (error) => console.error("Could not load referral bonuses:", error)
+      );
+
+      stopBalanceListener = () => {
+        stopWallet();
+        stopEarn();
+        stopDaily();
+        stopReferralStats();
+        stopReferralBonuses();
+      };
     },
     (error) => console.error("Firebase Authentication state error:", error)
   );
