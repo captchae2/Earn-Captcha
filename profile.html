@@ -143,6 +143,8 @@
     .account-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
     .account-row:first-child{padding-top:0}.account-row:last-child{padding-bottom:0;border-bottom:0}
     .account-row span{color:var(--muted2);font-size:11px}.account-row strong{max-width:60%;color:#e4edf7;font-size:11px;text-align:right;overflow-wrap:anywhere}
+    .uid-copy-btn{border:0;background:transparent;padding:0;color:var(--mint);font:inherit;font-size:11px;font-weight:750;text-align:right;overflow-wrap:anywhere}
+    .uid-copy-btn:hover{text-decoration:underline}
     .profile-link-list{display:grid;gap:8px}
     .profile-link{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 12px;border:1px solid var(--line);border-radius:11px;background:rgba(255,255,255,.025);color:#d9e7f4;font-size:11px;font-weight:750;transition:.18s}
     .profile-link:hover{border-color:rgba(105,240,192,.35);background:rgba(105,240,192,.05)}
@@ -152,7 +154,6 @@
     @media(max-width:850px){.profile-grid{grid-template-columns:1fr}.profile-side-stack{grid-template-columns:1fr 1fr}}
     @media(max-width:600px){.profile-intro{align-items:flex-start;margin-bottom:17px}.profile-hero{padding:17px;gap:13px;align-items:flex-start}.profile-avatar{width:61px;height:61px;flex-basis:61px;border-radius:19px;font-size:21px}.profile-hero-copy h2{font-size:17px}.profile-hero-side{margin-left:0}.profile-edit-btn{padding:0 11px;min-height:38px}.profile-grid{gap:12px;margin-top:12px}.profile-card{padding:16px}.profile-form-grid{grid-template-columns:1fr;gap:12px}.profile-field.full{grid-column:auto}.profile-side-stack{grid-template-columns:1fr}.profile-form-actions button{flex:1}}
     @media(max-width:390px){.profile-hero{flex-wrap:wrap}.profile-hero-side{width:100%;margin-left:74px}.profile-edit-btn{width:100%}}
-
   </style>
 </head>
 <body>
@@ -218,7 +219,11 @@
           <div class="profile-hero-copy">
             <h2 id="profileDisplayName">Earn Captcha Member</h2>
             <p id="profileDisplayUsername">@earncaptcha_user</p>
-            <div class="profile-tags"><span class="profile-tag"><span aria-hidden="true">●</span> Member profile</span><span class="profile-tag neutral">Personal account</span></div>
+            <div class="profile-tags">
+              <span class="profile-tag"><span aria-hidden="true">●</span> Member profile</span>
+              <span class="profile-tag neutral" id="profileUidTag">UID: —</span>
+              <span class="profile-tag neutral">Personal account</span>
+            </div>
           </div>
           <div class="profile-hero-side"><button class="profile-edit-btn" type="button" id="editProfileBtn">Edit profile</button></div>
         </section>
@@ -245,6 +250,7 @@
             <section class="profile-card" aria-labelledby="accountOverviewTitle">
               <div class="profile-card-head"><div><h2 id="accountOverviewTitle">Account Overview</h2><p>Your Earn Captcha account summary.</p></div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h5"/></svg></div>
               <div class="account-list">
+                <div class="account-row"><span>Member UID</span><button class="uid-copy-btn" type="button" id="overviewUid" title="Click to copy Member UID">—</button></div>
                 <div class="account-row"><span>Account username</span><strong id="overviewUsername">earncaptcha_user</strong></div>
                 <div class="account-row"><span>Email address</span><strong id="overviewEmail">Not added</strong></div>
                 <div class="account-row"><span>Phone number</span><strong id="overviewPhone">Not added</strong></div>
@@ -317,8 +323,9 @@
   const countryInput = document.getElementById('country');
   const signOutLink = document.getElementById('signOut');
   const editButton = document.getElementById('editProfileBtn');
+  const overviewUidButton = document.getElementById('overviewUid');
   let activeUser = null;
-  let currentProfile = { fullName: '', username: 'earncaptcha_user', email: '', phone: '', country: 'Pakistan' };
+  let currentProfile = { uid: '', fullName: '', username: 'earncaptcha_user', email: '', phone: '', country: 'Pakistan' };
 
   const setText = (id, value, fallback = '') => {
     const element = document.getElementById(id);
@@ -327,8 +334,11 @@
 
   function updateSummary(profile) {
     const name = (profile.fullName || '').trim() || 'Earn Captcha Member';
+    const uid = profile.uid || '—';
     setText('profileDisplayName', name, 'Earn Captcha Member');
     setText('profileDisplayUsername', '@' + (profile.username || 'earncaptcha_user'), '@earncaptcha_user');
+    setText('profileUidTag', 'UID: ' + uid, 'UID: —');
+    setText('overviewUid', uid, '—');
     setText('profileAvatar', name.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0].toUpperCase()).join('') || 'EC', 'EC');
     setText('overviewUsername', profile.username, 'earncaptcha_user');
     setText('overviewEmail', profile.email, 'Not added');
@@ -356,6 +366,7 @@
     const fallbackUsername = (email.split('@')[0] || `member_${user.uid.slice(0, 8)}`)
       .toLowerCase().replace(/[^a-z0-9_]/g, '_').slice(0, 30);
     currentProfile = {
+      uid: user.uid,
       fullName: stored.fullName || stored.name || user.displayName || '',
       username: stored.username || fallbackUsername || 'earncaptcha_user',
       email,
@@ -367,8 +378,10 @@
     emailInput.title = 'This is your Firebase Authentication email address.';
     putProfile(currentProfile);
 
-    // Keep the public member profile fields aligned with the registration record without replacing other user data.
+    // Keep the public member profile fields and referral UID aligned with the registration record.
     await update(ref(database, `users/${user.uid}`), {
+      uid: user.uid,
+      referralCode: user.uid,
       name: currentProfile.fullName,
       fullName: currentProfile.fullName,
       username: currentProfile.username,
@@ -393,6 +406,29 @@
     }
   });
 
+  overviewUidButton?.addEventListener('click', async () => {
+    const uid = currentProfile.uid || activeUser?.uid || '';
+    if (!uid) {
+      showToast('Member UID is still loading.');
+      return;
+    }
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(uid);
+      } else {
+        const temp = document.createElement('textarea');
+        temp.value = uid;
+        document.body.appendChild(temp);
+        temp.select();
+        document.execCommand('copy');
+        temp.remove();
+      }
+      showToast('Member UID copied.');
+    } catch (error) {
+      showToast('UID: ' + uid);
+    }
+  });
+
   editButton?.addEventListener('click', () => {
     fullNameInput.focus({ preventScroll: true });
     form.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -405,6 +441,7 @@
       return;
     }
     const nextProfile = {
+      uid: activeUser.uid,
       fullName: fullNameInput.value.trim(),
       username: usernameInput.value.trim() || currentProfile.username,
       email: activeUser.email || '',
@@ -417,6 +454,8 @@
     }
     try {
       await update(ref(database, `users/${activeUser.uid}`), {
+        uid: activeUser.uid,
+        referralCode: activeUser.uid,
         name: nextProfile.fullName,
         fullName: nextProfile.fullName,
         username: nextProfile.username,
