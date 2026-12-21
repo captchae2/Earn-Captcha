@@ -220,9 +220,8 @@
       const bonus = Number((Number(amountUSD) * LEVEL_ONE_REFERRAL_RATE).toFixed(3));
       if (!Number.isFinite(bonus) || bonus <= 0) return false;
 
-      // Sirf buyer ke 1st deposit par commission milega
-      const firstDepositKey = `first_deposit_${buyerUid}`;
-      const bonusLogRef = ref(db, `referralBonuses/${referrerUid}/${firstDepositKey}`);
+      const bonusKey = `deposit_${ledgerId}`;
+      const bonusLogRef = ref(db, `referralBonuses/${referrerUid}/${bonusKey}`);
       const existing = await get(bonusLogRef).catch(() => null);
       if (existing && existing.exists()) return false;
 
@@ -267,7 +266,6 @@
         depositAmountUSD: Number(amountUSD),
         bonusUSD: bonus,
         depositId: ledgerId,
-        firstDepositOnly: true,
         creditedByAdmin: currentAdmin.uid,
         createdAt: Date.now()
       }, { applyLocally: false });
@@ -572,7 +570,7 @@
           balanceApplied: true,
           ...(type === "deposit" ? { level1ReferralBonusApplied: referralBonusCredited } : {})
         });
-        toast(`${type === "deposit" ? "Deposit approved and balance credited" : "Withdrawal approved and balance deducted"}${alreadyApplied ? " (already applied once)" : referralBonusCredited ? " (+5% 1st deposit L1 bonus)" : ""}.`);
+        toast(`${type === "deposit" ? "Deposit approved and balance credited" : "Withdrawal approved and balance deducted"}${alreadyApplied ? " (already applied once)" : referralBonusCredited ? " (+5% L1 referral bonus)" : ""}.`);
       } catch (error) {
         await releaseRequest(requestRef, error.message);
         toast(error.message || "Could not process this request.", true);
@@ -714,7 +712,3 @@
   </script>
 </body>
 </html>
-```[cite: 3]
-
-### Note
-Purane users ke liye jin ka pehle se koi deposit approve ho chuka tha, agar unka `referralBonuses/<referrerUid>/first_deposit_<buyerUid>` abhi database mein nahi hai to pehla naya approval usay record kar lega; uske baad ke saare deposits par bonus automatically skip hoga[cite: 3].
