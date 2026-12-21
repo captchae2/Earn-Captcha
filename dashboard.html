@@ -292,16 +292,17 @@
       const yesterdayKey = getDateKey(-1);
 
       let latestWalletBalance = null;
+      let latestUserBalance = null;
       let latestEarnBalance = 0;
       let dailyData = {};
       let referralStats = null;
       let referralBonuses = {};
       let dailyLoaded = false;
       let walletLoaded = false;
+      let userBalLoaded = false;
       let earnLoaded = false;
       let referralStatsLoaded = false;
       let referralBonusesLoaded = false;
-      let lastRecordedBalance = null;
 
       const paintDaily = (todayAmount, yesterdayAmount) => {
         if (todayElement) todayElement.textContent = "$" + Math.max(0, todayAmount).toFixed(3);
@@ -345,48 +346,28 @@
           }
         }
 
-        if (!dailyLoaded || (!walletLoaded && !earnLoaded)) return;
+        if (!dailyLoaded || (!walletLoaded && !userBalLoaded && !earnLoaded)) return;
 
-        // Single source of truth for total available balance
-        const totalBalance = Math.max(
-          0,
-          Number(latestWalletBalance !== null ? latestWalletBalance : latestEarnBalance) || 0
-        );
+        const candidates = [
+          latestWalletBalance,
+          latestUserBalance,
+          latestEarnBalance
+        ].filter((v) => v !== null && Number.isFinite(Number(v)));
+
+        const totalBalance = Math.max(0, ...candidates.map((v) => Number(v)));
         if (balanceElement) balanceElement.textContent = "$" + totalBalance.toFixed(3);
 
         const { todayReferral } = computeReferralTotals();
         const yesterdayAmount = Math.max(0, Number(dailyData[yesterdayKey]) || 0);
-        let todayAmount = Math.max(0, Number(dailyData[todayKey]) || 0);
+        const storedToday = Math.max(0, Number(dailyData[todayKey]) || 0);
+        const todayAmount = Number(Math.max(storedToday, todayReferral).toFixed(6));
 
-        // Sum of all previous days recorded in dailyEarnings (excluding today)
-        let priorDaysTotal = 0;
-        for (const [key, val] of Object.entries(dailyData)) {
-          if (key !== todayKey) {
-            priorDaysTotal += Math.max(0, Number(val) || 0);
-          }
-        }
-
-        // Expected today's earning = Total Balance minus previous days' total
-        const expectedToday = Math.max(0, Number((totalBalance - priorDaysTotal).toFixed(6)));
-
-        if (lastRecordedBalance === null) {
-          const combinedToday = Number(Math.max(expectedToday, todayAmount + todayReferral).toFixed(6));
-          if (combinedToday !== todayAmount) {
-            todayAmount = combinedToday;
-            dailyData[todayKey] = todayAmount;
-            set(ref(database, `users/${user.uid}/dailyEarnings/${todayKey}`), todayAmount)
-              .catch((error) => console.error("Could not sync today's earning:", error));
-          }
-        } else if (totalBalance > lastRecordedBalance) {
-          // Live earning added while tab is open
-          const diff = totalBalance - lastRecordedBalance;
-          todayAmount = Number((todayAmount + diff).toFixed(6));
+        if (todayAmount !== storedToday) {
           dailyData[todayKey] = todayAmount;
           set(ref(database, `users/${user.uid}/dailyEarnings/${todayKey}`), todayAmount)
-            .catch((error) => console.error("Could not save today's earning:", error));
+            .catch((error) => console.error("Could not sync today's earning:", error));
         }
 
-        lastRecordedBalance = totalBalance;
         paintDaily(todayAmount, yesterdayAmount);
       };
 
@@ -409,6 +390,17 @@
           syncAndPaint();
         },
         (error) => console.error("Could not load wallet balance:", error)
+      );
+
+      const stopUserBal = onValue(
+        ref(database, `users/${user.uid}/balance`),
+        (snapshot) => {
+          const val = snapshot.val();
+          latestUserBalance = val !== null && Number.isFinite(Number(val)) ? Number(val) : null;
+          userBalLoaded = true;
+          syncAndPaint();
+        },
+        (error) => console.error("Could not load user balance:", error)
       );
 
       const stopEarn = onValue(
@@ -444,6 +436,7 @@
 
       stopBalanceListener = () => {
         stopWallet();
+        stopUserBal();
         stopEarn();
         stopDaily();
         stopReferralStats();
