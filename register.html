@@ -197,7 +197,7 @@
       } catch (e) {
         console.warn('Could not read referralCodes mapping:', e);
       }
-      return null;
+      return code;
     }
 
     async function incrementStatCount(uid, fieldName) {
