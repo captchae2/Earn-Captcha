@@ -17,7 +17,7 @@
       --mint-2: #37d9ad;
       --shadow: 0 24px 70px rgba(0, 0, 0, .28);
     }
-- { box-sizing: border-box; }
+    *, *::before, *::after { box-sizing: border-box; }
     body {
       min-height: 100vh; margin: 0; padding: 28px 18px;
       display: grid; place-items: center; color: var(--ink);
@@ -33,13 +33,6 @@
     .register-wrap { width: min(100%, 470px); }
     .brand-logo { display: block; width: min(100%, 250px); height: auto; object-fit: contain; }
     .brand { display: flex; justify-content: center; align-items: center; gap: 11px; margin-bottom: 25px; font-size: 23px; font-weight: 850; letter-spacing: -.04em; }
-    .brand-mark {
-      width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px;
-      color: #062118; background: linear-gradient(140deg, #8dffcf, #38d6b1);
-      box-shadow: 0 8px 26px rgba(55, 217, 173, .2);
-    }
-    .brand-mark svg { width: 22px; height: 22px; }
-    .brand em { color: var(--mint); font-style: normal; }
     .register-card {
       padding: clamp(25px, 6vw, 40px); border: 1px solid rgba(169, 206, 235, .18);
       border-radius: 25px; background: linear-gradient(145deg, rgba(21, 46, 72, .97), rgba(11, 28, 48, .98));
@@ -54,6 +47,11 @@
     .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 14px var(--mint); }
     h1 { margin: 0; font-size: clamp(30px, 7vw, 38px); line-height: 1.12; letter-spacing: -.055em; }
     .intro { margin: 12px 0 27px; color: var(--muted); font-size: 14px; }
+    .ref-badge {
+      display: none; margin-top: 10px; padding: 8px 12px; border-radius: 10px;
+      border: 1px solid rgba(105, 240, 192, .22); background: rgba(105, 240, 192, .07);
+      color: #b8ffe6; font-size: 12px;
+    }
     .field { margin-top: 17px; }
     label { display: block; margin-bottom: 7px; color: #dce8f4; font-size: 12px; font-weight: 750; }
     input {
@@ -88,6 +86,7 @@
       <span class="eyebrow"><i class="dot"></i> Join Earn Captcha</span>
       <h1>Create your account</h1>
       <p class="intro">Enter your details below to register.</p>
+      <div class="ref-badge" id="referralNotice"></div>
 
       <form id="registerForm">
         <div class="field">
@@ -125,7 +124,9 @@
     import {
       getDatabase,
       ref,
+      get,
       set,
+      runTransaction,
       serverTimestamp
     } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
 
@@ -148,7 +149,16 @@
     const passwordInput = document.getElementById('password');
     const confirmInput = document.getElementById('confirmPassword');
     const formMessage = document.getElementById('formMessage');
+    const referralNotice = document.getElementById('referralNotice');
     const registerButton = registerForm.querySelector('button[type="submit"]');
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const refCodeParam = (urlParams.get('ref') || '').trim();
+
+    if (refCodeParam) {
+      referralNotice.textContent = `Referred by code: ${refCodeParam}`;
+      referralNotice.style.display = 'block';
+    }
 
     function showMessage(message, isError = false) {
       formMessage.textContent = message;
@@ -178,6 +188,25 @@
       return messages[error.code] || error.message || 'Registration failed. Please try again.';
     }
 
+    async function resolveReferrerUid(code) {
+      if (!code) return null;
+      const mappedSnap = await get(ref(database, `referralCodes/${code}`));
+      if (mappedSnap.exists() && mappedSnap.val()) {
+        return String(mappedSnap.val());
+      }
+      const userSnap = await get(ref(database, `users/${code}`));
+      if (userSnap.exists()) {
+        return code;
+      }
+      return null;
+    }
+
+    async function incrementStatCount(uid, fieldName) {
+      await runTransaction(ref(database, `referralStats/${uid}/${fieldName}`), current => {
+        return (Number(current) || 0) + 1;
+      });
+    }
+
     passwordInput.addEventListener('input', checkPasswordMatch);
     confirmInput.addEventListener('input', checkPasswordMatch);
 
@@ -202,15 +231,13 @@
       let createdUser = null;
 
       try {
-        // Create the account in Firebase Authentication.
+        const referrerUid = await resolveReferrerUid(refCodeParam);
+
         const userCredential = await createUserWithEmailAndPassword(auth, email, password);
         createdUser = userCredential.user;
 
-        // Add the member's display name to the Firebase Authentication profile.
         await updateProfile(createdUser, { displayName: fullName });
 
-        // Save the public member profile in Realtime Database under users/{uid}.
-        // Passwords are never stored in Realtime Database.
         const username = email.split("@")[0]
           .toLowerCase()
           .replace(/[^a-z0-9_]/g, "_")
@@ -226,14 +253,38 @@
           country: "Pakistan",
           balance: 0,
           status: "active",
+          referredBy: referrerUid || null,
+          referralCode: createdUser.uid,
           createdAt: serverTimestamp()
         });
+
+        await set(ref(database, `referralCodes/${createdUser.uid}`), createdUser.uid);
+
+        if (referrerUid && referrerUid !== createdUser.uid) {
+          const memberRecord = {
+            uid: createdUser.uid,
+            name: fullName,
+            email: email,
+            joinedAt: serverTimestamp()
+          };
+
+          await set(ref(database, `users/${referrerUid}/referrals/level1/${createdUser.uid}`), memberRecord);
+          await incrementStatCount(referrerUid, 'levelOneCount');
+
+          const referrerSnap = await get(ref(database, `users/${referrerUid}/referredBy`));
+          const level2Uid = referrerSnap.exists() ? referrerSnap.val() : null;
+          if (level2Uid && level2Uid !== createdUser.uid) {
+            await set(ref(database, `users/${level2Uid}/referrals/level2/${createdUser.uid}`), {
+              ...memberRecord,
+              viaLevel1: referrerUid
+            });
+            await incrementStatCount(level2Uid, 'levelTwoCount');
+          }
+        }
 
         showMessage('Registration successful! Your account and member profile have been created.');
         registerForm.reset();
       } catch (error) {
-        // If the database write fails after Auth creation, try removing the new Auth account
-        // so the user is not left with an incomplete registration.
         if (createdUser) {
           try {
             await deleteUser(createdUser);
