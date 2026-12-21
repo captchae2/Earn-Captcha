@@ -322,20 +322,28 @@
         return Number.isFinite(statsTotal) && statsTotal >= 0 ? statsTotal : sumAll;
       };
 
-      const sumDeposits = (val) => {
+      const parseDepositValue = (val) => {
         if (val == null) return 0;
         if (typeof val === "number") return Math.max(0, Number.isFinite(val) ? val : 0);
+        if (typeof val === "string") {
+          const parsed = Number(val.replace(/[^0-9.-]/g, ""));
+          return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+        }
         if (typeof val === "object") {
-          if (typeof val.totalDeposited === "number") return Math.max(0, val.totalDeposited);
-          if (typeof val.lifetimeDeposits === "number") return Math.max(0, val.lifetimeDeposits);
+          for (const key of ["totalDeposited", "lifetimeDeposits", "totalDeposit", "depositsTotal", "total"]) {
+            if (val[key] !== undefined && val[key] !== null && typeof val[key] !== "object") {
+              const direct = parseDepositValue(val[key]);
+              if (direct > 0) return direct;
+            }
+          }
           let total = 0;
           for (const entry of Object.values(val)) {
-            if (typeof entry === "number") {
-              total += Math.max(0, entry);
+            if (typeof entry === "number" || typeof entry === "string") {
+              total += parseDepositValue(entry);
             } else if (entry && typeof entry === "object") {
-              const status = String(entry.status || "").toLowerCase();
-              if (status && status !== "approved" && status !== "completed" && status !== "verified") continue;
-              const amt = Number(entry.amountUSD ?? entry.amount ?? entry.deposit ?? 0);
+              const status = String(entry.status || entry.state || "").toLowerCase();
+              if (status && ["rejected", "failed", "cancelled", "canceled", "declined"].includes(status)) continue;
+              const amt = Number(entry.amountUSD ?? entry.amount ?? entry.deposit ?? entry.usd ?? 0);
               if (Number.isFinite(amt) && amt > 0) total += amt;
             }
           }
@@ -343,6 +351,42 @@
         }
         return 0;
       };
+
+      const depositPaths = [
+        `users/${user.uid}/deposits`,
+        `deposits/${user.uid}`,
+        `users/${user.uid}/wallet/totalDeposited`,
+        `users/${user.uid}/totalDeposited`,
+        `users/${user.uid}/lifetimeDeposits`
+      ];
+      const depositByPath = new Map();
+
+      const paintDeposits = () => {
+        let chosen = 0;
+        let sourcePath = "";
+        for (const path of depositPaths) {
+          const amount = depositByPath.get(path) || 0;
+          if (amount > chosen) {
+            chosen = amount;
+            sourcePath = path;
+          }
+        }
+        if (depositElement) depositElement.textContent = "$" + chosen.toFixed(3);
+        if (sourcePath) {
+          console.info("Lifetime deposits loaded from:", sourcePath, chosen);
+        }
+      };
+
+      const stopDeposits = depositPaths.map((path) =>
+        onValue(
+          ref(database, path),
+          (snapshot) => {
+            depositByPath.set(path, parseDepositValue(snapshot.val()));
+            paintDeposits();
+          },
+          (error) => console.warn(`Could not load deposits from ${path}:`, error)
+        )
+      );
 
       const syncTodayWithNewBonuses = () => {
         if (!dailyLoaded || !referralBonusesLoaded) return;
@@ -460,15 +504,6 @@
         (error) => console.error("Could not load referral bonuses:", error)
       );
 
-      const stopDeposits = onValue(
-        ref(database, `users/${user.uid}/deposits`),
-        (snapshot) => {
-          const total = sumDeposits(snapshot.val());
-          if (depositElement) depositElement.textContent = "$" + total.toFixed(3);
-        },
-        (error) => console.error("Could not load lifetime deposits:", error)
-      );
-
       stopBalanceListener = () => {
         stopWallet();
         stopUserBal();
@@ -476,7 +511,7 @@
         stopDaily();
         stopReferralStats();
         stopReferralBonuses();
-        stopDeposits();
+        stopDeposits.forEach((unsubscribe) => unsubscribe());
       };
     },
     (error) => console.error("Firebase Authentication state error:", error)
