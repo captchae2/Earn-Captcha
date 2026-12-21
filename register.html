@@ -118,8 +118,7 @@
     import {
       getAuth,
       createUserWithEmailAndPassword,
-      updateProfile,
-      deleteUser
+      updateProfile
     } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
     import {
       getDatabase,
@@ -190,13 +189,13 @@
 
     async function resolveReferrerUid(code) {
       if (!code) return null;
-      const mappedSnap = await get(ref(database, `referralCodes/${code}`));
-      if (mappedSnap.exists() && mappedSnap.val()) {
-        return String(mappedSnap.val());
-      }
-      const userSnap = await get(ref(database, `users/${code}`));
-      if (userSnap.exists()) {
-        return code;
+      try {
+        const mappedSnap = await get(ref(database, `referralCodes/${code}`));
+        if (mappedSnap.exists() && mappedSnap.val()) {
+          return String(mappedSnap.val());
+        }
+      } catch (e) {
+        console.warn('Could not read referralCodes mapping:', e);
       }
       return null;
     }
@@ -228,13 +227,11 @@
       registerButton.textContent = 'Creating account...';
       formMessage.style.display = 'none';
 
-      let createdUser = null;
-
       try {
         const referrerUid = await resolveReferrerUid(refCodeParam);
 
         const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-        createdUser = userCredential.user;
+        const createdUser = userCredential.user;
 
         await updateProfile(createdUser, { displayName: fullName });
 
@@ -268,30 +265,31 @@
             joinedAt: serverTimestamp()
           };
 
-          await set(ref(database, `users/${referrerUid}/referrals/level1/${createdUser.uid}`), memberRecord);
-          await incrementStatCount(referrerUid, 'levelOneCount');
+          try {
+            await set(ref(database, `users/${referrerUid}/referrals/level1/${createdUser.uid}`), memberRecord);
+            await incrementStatCount(referrerUid, 'levelOneCount');
+          } catch (refErr) {
+            console.warn('Level 1 referral write blocked by rules:', refErr);
+          }
 
-          const referrerSnap = await get(ref(database, `users/${referrerUid}/referredBy`));
-          const level2Uid = referrerSnap.exists() ? referrerSnap.val() : null;
-          if (level2Uid && level2Uid !== createdUser.uid) {
-            await set(ref(database, `users/${level2Uid}/referrals/level2/${createdUser.uid}`), {
-              ...memberRecord,
-              viaLevel1: referrerUid
-            });
-            await incrementStatCount(level2Uid, 'levelTwoCount');
+          try {
+            const referrerSnap = await get(ref(database, `users/${referrerUid}/referredBy`));
+            const level2Uid = referrerSnap.exists() ? referrerSnap.val() : null;
+            if (level2Uid && level2Uid !== createdUser.uid) {
+              await set(ref(database, `users/${level2Uid}/referrals/level2/${createdUser.uid}`), {
+                ...memberRecord,
+                viaLevel1: referrerUid
+              });
+              await incrementStatCount(level2Uid, 'levelTwoCount');
+            }
+          } catch (ref2Err) {
+            console.warn('Level 2 referral write blocked by rules:', ref2Err);
           }
         }
 
         showMessage('Registration successful! Your account and member profile have been created.');
         registerForm.reset();
       } catch (error) {
-        if (createdUser) {
-          try {
-            await deleteUser(createdUser);
-          } catch (rollbackError) {
-            console.error('Could not roll back the newly created Auth account:', rollbackError);
-          }
-        }
         console.error('Firebase registration error:', error);
         showMessage(getFirebaseErrorMessage(error), true);
       } finally {
