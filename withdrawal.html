@@ -230,7 +230,7 @@
             <form id="withdrawalForm" novalidate>
               <div class="withdraw-field">
                 <label for="withdrawAmount">Withdrawal Amount (USD)</label>
-                <input id="withdrawAmount" name="amount" type="number" min="0.01" step="0.01" placeholder="Enter amount, e.g. 10.00" inputmode="decimal" required>
+                <input id="withdrawAmount" name="amount" type="number" min="10.00" step="0.01" placeholder="Enter amount, e.g. 10.00" inputmode="decimal" required>
                 <span class="field-help">Your available wallet balance is checked before the request is submitted.</span>
               </div>
               <div class="withdraw-field">
@@ -490,8 +490,8 @@
     errorBox.classList.remove('show');
     resultBox.classList.remove('show');
 
-    if (!Number.isFinite(amount) || amount <= 0) {
-      showError('Please enter a withdrawal amount greater than zero.');
+    if (!Number.isFinite(amount) || amount < 10) {
+      showError('Minimum withdrawal amount is $10.00.');
       amountInput.focus();
       return;
     }
@@ -524,6 +524,38 @@
     submitButton.textContent = 'Submitting request...';
 
     try {
+      // Check the member's latest package status before allowing a withdrawal.
+      const memberSnapshot = await get(ref(db, `users/${currentUser.uid}`));
+      if (!memberSnapshot.exists()) {
+        showError('Could not verify your premium plan status. Please try again.');
+        return;
+      }
+
+      const memberProfile = memberSnapshot.val() || {};
+      const memberPackages = [
+        ...Object.values(memberProfile.activePackages || {}),
+        ...(memberProfile.activePackage ? [memberProfile.activePackage] : [])
+      ];
+      const now = Date.now();
+      const activePlans = memberPackages.filter((plan) => {
+        if (!plan || plan.status !== 'active') return false;
+        const expiresAt = Number(plan.expiresAt);
+        // If an active plan has no valid expiry date, block withdrawal safely.
+        return !Number.isFinite(expiresAt) || expiresAt > now;
+      });
+
+      if (activePlans.length > 0) {
+        const expiryDates = activePlans
+          .map(plan => Number(plan.expiresAt))
+          .filter(Number.isFinite);
+        const latestExpiry = expiryDates.length ? Math.max(...expiryDates) : null;
+
+        showError(latestExpiry
+          ? `Withdrawal is locked while your premium plan is active. You can withdraw after all active plans expire on ${new Date(latestExpiry).toLocaleString()}.`
+          : 'Withdrawal is locked because your active plan expiry could not be verified. Please contact support.');
+        return;
+      }
+
       const debitAmount = Number(amount.toFixed(3));
       const earnSnapshot = await get(ref(db, `users/${currentUser.uid}/earnDemo`));
       const earnData = earnSnapshot.exists() ? earnSnapshot.val() : {};
@@ -580,7 +612,11 @@
       resultBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     } catch (error) {
       console.error('Withdrawal submission failed:', error);
-      showError(error.message && error.message.startsWith('Insufficient')
+      showError(error.message && (
+        error.message.startsWith('Insufficient') ||
+        error.message.startsWith('Withdrawal is locked') ||
+        error.message.startsWith('Could not verify')
+      )
         ? error.message
         : 'Could not submit your request. Please check your connection and Firebase Database Rules, then try again.');
     } finally {
